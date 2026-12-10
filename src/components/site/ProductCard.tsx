@@ -6,6 +6,7 @@ type CardProduct = {
   slug: string;
   name: string;
   isAvailable: boolean;
+  stock: number;
   price: number;
   salePrice: number | null;
   primaryImage: string | null;
@@ -14,6 +15,7 @@ type CardProduct = {
 type CardDict = {
   inStock: string;
   outOfStock: string;
+  lowStock: string;
   currency: string;
 };
 
@@ -59,6 +61,21 @@ export function ProductCard({
             {Math.round((1 - product.salePrice! / product.price) * 100)}%
           </span>
         )}
+
+        {/* Low-stock warning (exact count stays hidden from customers) */}
+        {product.stock === 0 ? (
+          <span
+            className={`absolute bottom-3 ${lang === "ar" ? "right-3" : "left-3"} rounded-full bg-ink/75 px-3 py-1 text-xs font-semibold text-cream`}
+          >
+            {dict.outOfStock}
+          </span>
+        ) : product.stock < 5 ? (
+          <span
+            className={`absolute bottom-3 ${lang === "ar" ? "right-3" : "left-3"} rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white shadow-soft`}
+          >
+            {dict.lowStock}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-1 p-5">

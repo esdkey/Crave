@@ -14,7 +14,6 @@ export default async function DashboardCustomersPage({
 
   const orders = await prisma.order.findMany({
     orderBy: { createdAt: "desc" },
-    include: { product: true },
   });
 
   const byPhone = new Map<string, {
@@ -32,7 +31,9 @@ export default async function DashboardCustomersPage({
       total: 0,
     };
     cur.count += 1;
-    cur.total += o.product.price;
+    // Stored snapshot total (unitPrice × quantity at order time), so later
+    // product price edits don't rewrite a customer's historical spend.
+    cur.total += o.totalPrice;
     byPhone.set(o.phone, cur);
   }
 

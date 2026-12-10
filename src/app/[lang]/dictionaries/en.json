@@ -33,6 +33,7 @@
     "currency": "EGP",
     "inStock": "In Stock",
     "outOfStock": "Out of Stock",
+    "lowStock": "Almost out of stock",
     "viewProduct": "View Product",
     "viewAllProducts": "View all products",
     "loading": "Loading...",
@@ -132,7 +133,9 @@
     "transferMethod": "Payment method:",
     "transferMethodValue": "Enter the account or phone name in the notes field when transferring.",
     "screenshot": "Transfer receipt image (optional)",
-    "screenshotOptional": "You can attach a screenshot of the receipt to speed up order confirmation."
+    "screenshotOptional": "You can attach a screenshot of the receipt to speed up order confirmation.",
+    "quantity": "Quantity",
+    "total": "Total"
   },
   "about": {
     "title": "About",
@@ -201,6 +204,8 @@
     "colPrice": "Price",
     "colCategory": "Category",
     "colStock": "Stock",
+    "lowStock": "Almost out of stock",
+    "noStock": "Out of stock",
     "colStatus": "Status",
     "colOrders": "Orders",
     "available": "Available",
@@ -247,6 +252,9 @@
     "orderPhone": "Phone",
     "orderAddress": "Address",
     "orderProduct": "Product",
+    "orderQuantity": "Quantity",
+    "orderUnitPrice": "Unit price",
+    "orderTotal": "Total",
     "orderPayment": "Payment",
     "orderNotes": "Notes",
     "orderStatus": "Status",
@@ -292,12 +300,16 @@
     "item": "item",
     "remove": "Remove",
     "orderNow": "Order now",
-    "subtotal": "Subtotal"
+    "subtotal": "Subtotal",
+    "checkout": "Checkout",
+    "backToCart": "Back to cart",
+    "lowStock": "Almost out of stock"
   },
   "search": {
     "placeholder": "Search perfumes...",
     "noResults": "No perfumes found",
     "results": "Results",
-    "viewAll": "View all products"
+    "viewAll": "View all products",
+    "lowStock": "Almost out of stock"
   }
 }

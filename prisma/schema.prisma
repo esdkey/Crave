@@ -87,13 +87,22 @@ model ProductImage {
 
 model Order {
   id                String        @id @default(cuid())
-  product           Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  productId         String
+  // SetNull (not Cascade): deleting a product must NOT delete its orders.
+  // The order keeps full history via the snapshot fields below.
+  product           Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId         String?
   customerName      String
   phone             String
   address           String
   paymentMethod     PaymentMethod @default(COD)
-  paymentScreenshot String? // uploaded proof-of-payment image (path under /public/uploads)
+  paymentScreenshot String? // uploaded proof-of-payment image (storage path)
+  // Snapshots frozen at order time, so later product edits/deletion
+  // never rewrite order history or revenue numbers.
+  quantity          Int           @default(1)
+  unitPrice         Float // effective unit price when the order was placed
+  totalPrice        Float // unitPrice * quantity
+  productNameAr     String
+  productNameEn     String
   status            OrderStatus   @default(PROCESSING)
   notes             String? // optional note
   createdAt         DateTime      @default(now())

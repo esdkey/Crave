@@ -33,6 +33,7 @@
     "currency": "ج.م",
     "inStock": "متوفر",
     "outOfStock": "غير متوفر",
+    "lowStock": "قارب على الانتهاء",
     "viewProduct": "شاهد المنتج",
     "viewAllProducts": "عرض كل المنتجات",
     "loading": "جاري التحميل...",
@@ -132,7 +133,9 @@
     "transferMethod": "طريقة الدفع:",
     "transferMethodValue": "أدخل اسم الحساب أو رقم الهاتف المرتبط في خانة الملاحظات عند التحويل.",
     "screenshot": "صورة إيصال التحويل (اختياري)",
-    "screenshotOptional": "يمكنك إرفاق لقطة شاشة للإيصال لتسريع تأكيد الطلب."
+    "screenshotOptional": "يمكنك إرفاق لقطة شاشة للإيصال لتسريع تأكيد الطلب.",
+    "quantity": "الكمية",
+    "total": "الإجمالي"
   },
   "about": {
     "title": "عنا",
@@ -201,6 +204,8 @@
     "colPrice": "السعر",
     "colCategory": "القسم",
     "colStock": "المخزون",
+    "lowStock": "قارب على الانتهاء",
+    "noStock": "نفد المخزون",
     "colStatus": "الحالة",
     "colOrders": "الطلبات",
     "available": "متوفر",
@@ -247,6 +252,9 @@
     "orderPhone": "الهاتف",
     "orderAddress": "العنوان",
     "orderProduct": "المنتج",
+    "orderQuantity": "الكمية",
+    "orderUnitPrice": "سعر الوحدة",
+    "orderTotal": "الإجمالي",
     "orderPayment": "الدفع",
     "orderNotes": "ملاحظات",
     "orderStatus": "الحالة",
@@ -292,12 +300,16 @@
     "item": "منتج",
     "remove": "حذف",
     "orderNow": "اطلب الآن",
-    "subtotal": "المجموع"
+    "subtotal": "المجموع",
+    "checkout": "إتمام الطلب",
+    "backToCart": "رجوع للسلة",
+    "lowStock": "قارب على الانتهاء"
   },
   "search": {
     "placeholder": "ابحث عن العطور...",
     "noResults": "لا توجد عطور مطابقة",
     "results": "النتائج",
-    "viewAll": "عرض كل المنتجات"
+    "viewAll": "عرض كل المنتجات",
+    "lowStock": "قارب على الانتهاء"
   }
 }

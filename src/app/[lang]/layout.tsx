@@ -6,6 +6,7 @@ import { Footer } from "@/components/site/Footer";
 import { CartProvider } from "@/components/site/cart-context";
 import { CartHost } from "@/components/site/CartHost";
 import { getProducts, localizedProduct } from "@/lib/products";
+import { getPaymentConfig } from "@/lib/payment";
 import type { SearchableProduct } from "@/components/site/SearchOverlay";
 import "@/app/globals.css";
 
@@ -41,6 +42,7 @@ export default async function RootLayout({
 
   const dict = await getDictionary();
 
+  const payment = await getPaymentConfig();
   const rawProducts = await getProducts();
   const localized = rawProducts.map((p) => localizedProduct(p, lang as Locale));
   const searchProducts: SearchableProduct[] = localized.map((p) => ({
@@ -68,6 +70,11 @@ export default async function RootLayout({
           <CartHost
             lang={lang as Locale}
             cartDict={dict.cart}
+            orderDict={dict.orderForm}
+            payment={{
+              vodafone: payment.vodafoneNumber || null,
+              instapay: payment.instapayNumber || null,
+            }}
             searchDict={dict.search}
             products={searchProducts}
           />

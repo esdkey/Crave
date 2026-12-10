@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { submitOrder, type OrderFormState } from "@/lib/actions/order";
 
-type OrderDict = {
+export type OrderDict = {
   name: string;
   phone: string;
   address: string;
@@ -22,22 +22,29 @@ type OrderDict = {
   error: string;
   requiredFields: string;
   shippingNotice: string;
+  quantity: string;
+  total: string;
 };
 
 export function OrderForm({
   productId,
   dict,
   payment,
+  unitPrice,
+  currency,
 }: {
   productId: string;
   dict: OrderDict;
   payment: { vodafone: string | null; instapay: string | null };
+  unitPrice?: number;
+  currency?: string;
 }) {
   const [state, formAction, pending] = useActionState(
     submitOrder,
     undefined as OrderFormState,
   );
   const [method, setMethod] = useState("COD");
+  const [quantity, setQuantity] = useState(1);
 
   const showVodafone = method === "VODAFONE_CASH" && !!payment.vodafone;
   const showInstapay = method === "INSTAPAY" && !!payment.instapay;
@@ -83,6 +90,40 @@ export function OrderForm({
         name="address"
         error={state?.errors?.address}
       />
+
+      <div>
+        <label
+          htmlFor="quantity"
+          className="mb-1 block text-sm font-medium text-ink"
+        >
+          {dict.quantity}
+        </label>
+        <input
+          id="quantity"
+          name="quantity"
+          type="number"
+          min={1}
+          max={99}
+          required
+          value={quantity}
+          onChange={(e) =>
+            setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+          }
+          className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+        />
+        {state?.errors?.quantity && (
+          <p className="mt-1 text-sm text-burgundy">{dict.requiredFields}</p>
+        )}
+        {unitPrice != null && (
+          <p className="mt-1 text-sm text-ink/70">
+            {dict.total}:{" "}
+            <span className="font-semibold text-burgundy">
+              {unitPrice * quantity}
+              {currency ? ` ${currency}` : ""}
+            </span>
+          </p>
+        )}
+      </div>
 
       <div>
         <label
@@ -173,7 +214,7 @@ export function OrderForm({
   );
 }
 
-function Field({
+export function Field({
   label,
   name,
   type = "text",

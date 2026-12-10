@@ -40,6 +40,9 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 const EMPTY: CartItem[] = [];
 const STORAGE_KEY = "crave-cart";
+// Stable module-level reader (see useStore: inline readers change identity
+// every render and must not be used as a store-recreation trigger).
+const readEmptyCart = (): CartItem[] => EMPTY;
 
 function unitPrice(item: CartItem): number {
   return item.salePrice != null && item.salePrice < item.price
@@ -48,7 +51,7 @@ function unitPrice(item: CartItem): number {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const store = useStore<CartItem[]>(() => EMPTY, STORAGE_KEY);
+  const store = useStore<CartItem[]>(readEmptyCart, STORAGE_KEY);
 
   const items = useSyncExternalStore(store.subscribe, store.get, () => EMPTY);
   const [open, setOpen] = useState(false);

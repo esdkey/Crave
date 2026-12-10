@@ -243,6 +243,8 @@ export async function deleteProduct(formData: FormData) {
   await requireRole(["ADMIN"]);
   const id = await productIdOrThrow(formData);
   const images = await prisma.productImage.findMany({ where: { productId: id } });
+  // Orders referencing this product are kept (FK is ON DELETE SET NULL);
+  // they retain their snapshot name/quantity/prices. Only images cascade.
   await prisma.product.delete({ where: { id } });
   for (const img of images) {
     await deleteUploadedImage(img.url);

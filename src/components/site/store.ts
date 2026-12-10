@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
 
 type Listener = () => void;
 
@@ -13,7 +13,14 @@ export type CartStore<T> = {
 };
 
 export function useStore<T>(reader: () => T, storageKey: string): CartStore<T> {
-  return useMemo(() => createStore(reader, storageKey), [reader, storageKey]);
+  // Create the store exactly once (lazy state initializer). Depending on
+  // `reader` identity is a trap: callers pass inline arrows (new identity
+  // every render), which would recreate the store — resetting its in-memory
+  // state to the reader's empty value on every render and effectively
+  // wiping the persisted cart from the UI. Later reader/storageKey changes
+  // are intentionally ignored: this hook backs a single app-wide store.
+  const [store] = useState(() => createStore(reader, storageKey));
+  return store;
 }
 
 function createStore<T>(reader: () => T, storageKey: string): CartStore<T> {

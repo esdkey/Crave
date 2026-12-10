@@ -11,9 +11,10 @@ export const dynamic = "force-dynamic";export default async function DashboardOr
   const dict = await getDictionary();
   const d = dict.dashboard;
 
+  // Snapshot fields (productName*, quantity, unitPrice, totalPrice) are read
+  // straight from the order — products may have been edited or deleted since.
   const orders = await prisma.order.findMany({
     orderBy: { createdAt: "desc" },
-    include: { product: true },
   });
 
   const labels = {
@@ -62,7 +63,25 @@ export const dynamic = "force-dynamic";export default async function DashboardOr
                 <div>
                   <span className="text-ink/50">{d.orderProduct}: </span>
                   <span className="text-ink">
-                    {o.product.nameAr} / {o.product.nameEn}
+                    {o.productNameAr || o.productNameEn
+                      ? `${o.productNameAr} / ${o.productNameEn}`
+                      : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-ink/50">{d.orderQuantity}: </span>
+                  <span className="text-ink">{o.quantity}</span>
+                </div>
+                <div>
+                  <span className="text-ink/50">{d.orderUnitPrice}: </span>
+                  <span className="text-ink">
+                    {o.unitPrice} {dict.common.currency}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-ink/50">{d.orderTotal}: </span>
+                  <span className="font-semibold text-burgundy">
+                    {o.totalPrice} {dict.common.currency}
                   </span>
                 </div>
                 <div>
@@ -72,8 +91,7 @@ export const dynamic = "force-dynamic";export default async function DashboardOr
                 <div>
                   <span className="text-ink/50">{d.orderPayment}: </span>
                   <span className="text-ink">
-                    {paymentLabels[o.paymentMethod] ?? o.paymentMethod} —{" "}
-                    {o.product.price} {dict.common.currency}
+                    {paymentLabels[o.paymentMethod] ?? o.paymentMethod}
                   </span>
                 </div>
                 {o.notes && (

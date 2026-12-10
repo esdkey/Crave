@@ -12,6 +12,8 @@ type ProductFormDict = {
   formPrice: string;
   formSalePrice: string;
   formStock: string;
+  lowStock: string;
+  noStock: string;
   formAvailable: string;
   formFeatured: string;
   formCategory: string;
@@ -72,6 +74,8 @@ export function ProductForm({
   };
 }) {
   const [previews, setPreviews] = useState<string[]>([]);
+  // Live stock value so the "almost out" warning follows what the admin types.
+  const [stockValue, setStockValue] = useState(product?.stock ?? 0);
   const [state, formAction, pending] = useActionState(action, undefined);
   const router = useRouter();
 
@@ -165,7 +169,21 @@ export function ProductForm({
             name="stock"
             type="number"
             defaultValue={product?.stock ?? 0}
+            onChange={(e) =>
+              setStockValue(Number.parseInt(e.target.value, 10) || 0)
+            }
           />
+          {product && stockValue < 5 && (
+            <p
+              className={
+                stockValue === 0
+                  ? "text-sm font-semibold text-rose-600"
+                  : "text-sm font-semibold text-amber-600"
+              }
+            >
+              {stockValue === 0 ? dict.noStock : dict.lowStock}
+            </p>
+          )}
           <FieldSelect
             label={dict.formCategory}
             name="category"
@@ -319,6 +337,7 @@ function FieldInput({
   placeholder,
   step,
   dir,
+  onChange,
 }: {
   label: string;
   name: string;
@@ -328,6 +347,7 @@ function FieldInput({
   placeholder?: string;
   step?: string;
   dir?: "rtl" | "ltr";
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
     <div>
@@ -343,6 +363,7 @@ function FieldInput({
         defaultValue={defaultValue}
         placeholder={placeholder}
         dir={dir}
+        onChange={onChange}
         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-800 placeholder:text-slate-400 focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-burgundy/20"
       />
     </div>

@@ -1,9 +1,12 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "./cart-context";
 import type { Locale } from "@/app/[lang]/dictionaries";
+import type { OrderDict } from "./OrderForm";
+import { submitCartOrder } from "@/lib/actions/order";
 
 type CartDict = {
   title: string;
@@ -16,22 +19,75 @@ type CartDict = {
   remove: string;
   orderNow: string;
   subtotal: string;
+  checkout: string;
+  backToCart: string;
 };
 
 export function CartDrawer({
   lang,
   dict,
+  orderDict,
+  payment,
 }: {
   lang: Locale;
   dict: CartDict;
+  orderDict: OrderDict;
+  payment: { vodafone: string | null; instapay: string | null };
 }) {
-  const { items, subtotal, open, setOpen, updateQty, count } = useCart();
+  const { items, subtotal, open, setOpen, updateQty, count, clear } = useCart();
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [method, setMethod] = useState("COD");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+
+  // Closing the drawer always resets the checkout/success views, so a stale
+  // success panel never greets the next cart session.
+  function closeDrawer() {
+    setOpen(false);
+    setCheckoutOpen(false);
+    setShowSuccess(false);
+    setSubmitError(false);
+  }
+
+  async function handleCheckout(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError(false);
+    try {
+      const result = await submitCartOrder(
+        undefined,
+        new FormData(e.currentTarget),
+      );
+      if (result?.success) {
+        setShowSuccess(true);
+        clear();
+      } else {
+        setSubmitError(true);
+      }
+    } catch {
+      setSubmitError(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const showVodafone = method === "VODAFONE_CASH" && !!payment.vodafone;
+  const showInstapay = method === "INSTAPAY" && !!payment.instapay;
+  const showTransfer = showVodafone || showInstapay;
+  const transferLabel =
+    method === "VODAFONE_CASH"
+      ? orderDict.paymentVodafone
+      : orderDict.paymentInstapay;
+  const transferValue =
+    method === "VODAFONE_CASH" ? payment.vodafone : payment.instapay;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        onClick={() => setOpen(false)}
+        onClick={closeDrawer}
         className={`fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm transition-opacity duration-300 ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
@@ -57,7 +113,7 @@ export function CartDrawer({
         <div className="flex items-center justify-between border-b border-burgundy/10 px-5 py-4">
           <h2 className="font-serif text-xl text-ink">{dict.title}</h2>
           <button
-            onClick={() => setOpen(false)}
+            onClick={closeDrawer}
             aria-label={dict.title}
             className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-burgundy/10"
           >
@@ -67,7 +123,21 @@ export function CartDrawer({
           </button>
         </div>
 
-        {items.length === 0 ? (
+        {showSuccess ? (
+          /* Success state (cart already cleared) */
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+            <div className="grid h-16 w-16 place-items-center rounded-full bg-burgundy/10 text-3xl text-burgundy">
+              ✓
+            </div>
+            <p className="text-ink">{orderDict.success}</p>
+            <button
+              onClick={closeDrawer}
+              className="rounded-full bg-burgundy px-6 py-3 text-sm font-medium text-cream transition-colors hover:bg-burgundy-dark"
+            >
+              {dict.continueShopping}
+            </button>
+          </div>
+        ) : items.length === 0 ? (
           /* Empty state */
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-cream-dark text-burgundy/40">
@@ -86,6 +156,123 @@ export function CartDrawer({
               {dict.emptyMessage}
             </Link>
           </div>
+        ) : checkoutOpen ? (
+          /* Checkout form (scrollable middle) */
+          <form
+            onSubmit={handleCheckout}
+            className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
+          >
+            <input
+              type="hidden"
+              name="items"
+              value={JSON.stringify(
+                items.map((i) => ({ productId: i.id, quantity: i.qty })),
+              )}
+            />
+
+            <button
+              type="button"
+              onClick={() => setCheckoutOpen(false)}
+              className="text-sm font-medium text-burgundy underline-offset-4 hover:underline"
+            >
+              ← {dict.backToCart}
+            </button>
+            <h3 className="font-serif text-2xl text-ink">{dict.checkout}</h3>
+
+            {submitError && (
+              <p className="rounded-md bg-burgundy/10 px-3 py-2 text-sm text-burgundy">
+                {orderDict.error}
+              </p>
+            )}
+
+            <CartField id="cart-customerName" label={orderDict.name} name="customerName" />
+            <CartField id="cart-phone" label={orderDict.phone} name="phone" type="tel" />
+            <CartField id="cart-address" label={orderDict.address} name="address" />
+
+            <div>
+              <label
+                htmlFor="cart-paymentMethod"
+                className="mb-1 block text-sm font-medium text-ink"
+              >
+                {orderDict.paymentMethod}
+              </label>
+              <select
+                id="cart-paymentMethod"
+                name="paymentMethod"
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+                className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+              >
+                <option value="COD">{orderDict.paymentCod}</option>
+                {payment.vodafone && (
+                  <option value="VODAFONE_CASH">{orderDict.paymentVodafone}</option>
+                )}
+                {payment.instapay && (
+                  <option value="INSTAPAY">{orderDict.paymentInstapay}</option>
+                )}
+              </select>
+            </div>
+
+            {showTransfer && (
+              <div className="rounded-lg border border-burgundy/20 bg-white px-4 py-3">
+                <p className="text-xs text-ink/70">{orderDict.transferInfo}</p>
+                <p className="mt-1 text-sm text-ink">
+                  {orderDict.transferMethod}{" "}
+                  <span className="font-semibold text-burgundy">{transferLabel}</span>
+                </p>
+                <p className="mt-0.5 font-mono text-lg font-bold tracking-wide text-ink">
+                  {transferValue}
+                </p>
+                <p className="mt-1 text-xs text-ink/70">{orderDict.transferMethodValue}</p>
+              </div>
+            )}
+
+            {showTransfer && (
+              <div>
+                <label
+                  htmlFor="cart-screenshot"
+                  className="mb-1 block text-sm font-medium text-ink"
+                >
+                  {orderDict.screenshot}
+                </label>
+                <input
+                  id="cart-screenshot"
+                  name="screenshot"
+                  type="file"
+                  accept="image/*"
+                  className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-burgundy file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-cream"
+                />
+                <p className="mt-1 text-xs text-ink/60">{orderDict.screenshotOptional}</p>
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="cart-notes"
+                className="mb-1 block text-sm font-medium text-ink"
+              >
+                {orderDict.notes}
+              </label>
+              <textarea
+                id="cart-notes"
+                name="notes"
+                rows={2}
+                className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+              />
+            </div>
+
+            <p className="rounded-md bg-cream-dark px-3 py-2 text-xs text-ink/70">
+              {orderDict.shippingNotice}
+            </p>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full rounded-full bg-burgundy px-6 py-3 text-sm font-medium text-cream transition-colors hover:bg-burgundy-dark disabled:opacity-60"
+            >
+              {isSubmitting ? "..." : orderDict.submit}
+            </button>
+          </form>
         ) : (
           /* Items list */
           <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -105,7 +292,7 @@ export function CartDrawer({
                   >
                     <Link
                       href={`/${lang}/products/${item.slug}`}
-                      onClick={() => setOpen(false)}
+                      onClick={closeDrawer}
                       className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-cream-dark"
                     >
                       {item.image ? (
@@ -125,7 +312,7 @@ export function CartDrawer({
                     <div className="flex flex-1 flex-col">
                       <Link
                         href={`/${lang}/products/${item.slug}`}
-                        onClick={() => setOpen(false)}
+                        onClick={closeDrawer}
                         className="font-serif text-base leading-snug text-ink hover:text-burgundy"
                       >
                         {item.name}
@@ -162,7 +349,7 @@ export function CartDrawer({
                         </div>
                         <Link
                           href={`/${lang}/products/${item.slug}`}
-                          onClick={() => setOpen(false)}
+                          onClick={closeDrawer}
                           className="rounded-full bg-burgundy px-3 py-1 text-xs font-medium text-cream transition-colors hover:bg-burgundy-dark"
                         >
                           {dict.orderNow}
@@ -176,18 +363,24 @@ export function CartDrawer({
           </div>
         )}
 
-        {/* Footer: total + continue shopping */}
-        {items.length > 0 && (
-          <div className="border-t border-burgundy/10 px-5 py-4">
-            <div className="mb-4 flex items-baseline justify-between">
+        {/* Footer: total + checkout + continue shopping */}
+        {items.length > 0 && !checkoutOpen && !showSuccess && (
+          <div className="space-y-3 border-t border-burgundy/10 px-5 py-4">
+            <div className="flex items-baseline justify-between">
               <span className="text-sm text-ink/60">{dict.total}</span>
               <span className="font-serif text-2xl text-burgundy">
                 {subtotal} {lang === "ar" ? "ج.م" : "EGP"}
               </span>
             </div>
+            <button
+              onClick={() => setCheckoutOpen(true)}
+              className="block w-full rounded-full bg-burgundy px-6 py-3 text-center text-sm font-medium text-cream transition-colors hover:bg-burgundy-dark"
+            >
+              {dict.checkout}
+            </button>
             <Link
               href={`/${lang}/products`}
-              onClick={() => setOpen(false)}
+              onClick={closeDrawer}
               className="block w-full rounded-full border border-burgundy/30 px-6 py-3 text-center text-sm font-medium text-burgundy transition-colors hover:bg-burgundy hover:text-cream"
             >
               {dict.continueShopping}
@@ -196,5 +389,32 @@ export function CartDrawer({
         )}
       </aside>
     </>
+  );
+}
+
+function CartField({
+  id,
+  label,
+  name,
+  type = "text",
+}: {
+  id: string;
+  label: string;
+  name: string;
+  type?: string;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type={type}
+        required
+        className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+      />
+    </div>
   );
 }

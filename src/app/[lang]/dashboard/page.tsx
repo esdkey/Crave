@@ -18,20 +18,13 @@ export default async function DashboardPage({
       prisma.product.count(),
       prisma.order.count({ where: { status: "PENDING" } }),
       prisma.order.count({ where: { status: "DELIVERED" } }),
+      // Revenue from the stored snapshot totals, frozen at order time.
       prisma.order
-        .findMany({ include: { product: true } })
-        .then((orders) =>
-          orders
-            .filter((o) => o.status !== "CANCELLED")
-            .reduce((sum, o) => {
-              const eff =
-                o.product.salePrice != null &&
-                o.product.salePrice < o.product.price
-                  ? o.product.salePrice
-                  : o.product.price;
-              return sum + eff;
-            }, 0),
-        ),
+        .aggregate({
+          where: { status: { not: "CANCELLED" } },
+          _sum: { totalPrice: true },
+        })
+        .then((r) => r._sum.totalPrice ?? 0),
       prisma.order.groupBy({ by: ["phone"] }).then((r) => r.length),
       prisma.notification.count({ where: { read: false } }),
     ]);

@@ -115,7 +115,22 @@ export default async function DashboardProductsPage({
                           ? d.categoryHer
                           : d.categoryUnisex}
                     </td>
-                    <td className="px-5 py-3">{p.stock}</td>
+                    <td className="px-5 py-3">
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-800">
+                          {p.stock}
+                        </span>
+                        {p.stock === 0 ? (
+                          <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                            {d.noStock}
+                          </span>
+                        ) : p.stock < 5 ? (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                            {d.lowStock}
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
                     <td className="px-5 py-3">
                       {p.isAvailable ? (
                         <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">

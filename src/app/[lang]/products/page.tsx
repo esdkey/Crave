@@ -87,6 +87,7 @@ export default async function ProductsPage({
                   lang={lang as Locale}
                   dict={{
                     inStock: dict.common.inStock,
+                            lowStock: dict.common.lowStock,
                     outOfStock: dict.common.outOfStock,
                     currency: dict.common.currency,
                   }}

@@ -115,6 +115,13 @@ export default async function ProductDetailPage({
                     vodafone: payment.vodafoneNumber || null,
                     instapay: payment.instapayNumber || null,
                   }}
+                  unitPrice={
+                    product.salePrice != null &&
+                    product.salePrice < product.price
+                      ? product.salePrice
+                      : product.price
+                  }
+                  currency={dict.common.currency}
                   />
                 </div>
               </div>
@@ -136,6 +143,7 @@ export default async function ProductDetailPage({
                   lang={lang as Locale}
                   dict={{
                     inStock: dict.common.inStock,
+                            lowStock: dict.common.lowStock,
                     outOfStock: dict.common.outOfStock,
                     currency: dict.common.currency,
                   }}

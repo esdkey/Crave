@@ -10,7 +10,9 @@ export async function sendOrderNotification(payload: {
   customerName: string;
   phone: string;
   productName: string;
-  price: number;
+  quantity: number;
+  unitPrice?: number; // omitted for multi-item carts (prices differ per item)
+  totalPrice: number;
   paymentMethod: string;
   address: string;
 }) {
@@ -29,7 +31,11 @@ export async function sendOrderNotification(payload: {
     `📞 التليفون: ${payload.phone}`,
     `📍 العنوان: ${payload.address}`,
     `💳 طريقة الدفع: ${payload.paymentMethod}`,
-    `💰 السعر: ${payload.price} ج.م`,
+    `🔢 الكمية: ${payload.quantity}`,
+    ...(payload.unitPrice != null
+      ? [`💰 سعر الوحدة: ${payload.unitPrice} ج.م`]
+      : []),
+    `🧾 الإجمالي: ${payload.totalPrice} ج.م`,
     `🆔 رقم الطلب: ${payload.orderId}`,
   ].join("\n");
 
