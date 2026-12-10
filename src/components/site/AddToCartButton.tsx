@@ -13,6 +13,7 @@ export function AddToCartButton({
     price: number;
     salePrice: number | null;
     image: string | null;
+    stock?: number;
   };
   label: string;
 }) {
@@ -29,6 +30,7 @@ export function AddToCartButton({
           price: product.price,
           salePrice: product.salePrice,
           image: product.image,
+          stock: product.stock,
         })
       }
       className="w-full rounded-full border border-burgundy/30 px-6 py-3 text-sm font-medium text-burgundy transition-colors hover:bg-burgundy hover:text-cream"

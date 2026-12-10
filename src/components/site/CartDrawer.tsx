@@ -21,6 +21,7 @@ type CartDict = {
   subtotal: string;
   checkout: string;
   backToCart: string;
+  lowStock: string;
 };
 
 export function CartDrawer({
@@ -327,6 +328,11 @@ export function CartDrawer({
                           </span>
                         )}
                       </div>
+                      {item.stock != null && item.stock > 0 && item.stock < 5 && (
+                        <p className="mt-0.5 text-xs font-semibold text-amber-700">
+                          ⚠️ {dict.lowStock}
+                        </p>
+                      )}
                       <div className="mt-2 flex items-center justify-between">
                         <div className="flex items-center border border-burgundy/15 rounded-full px-2 py-0.5">
                           <button

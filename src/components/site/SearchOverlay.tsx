@@ -11,6 +11,7 @@ export type SearchableProduct = {
   price: number;
   salePrice: number | null;
   image: string | null;
+  stock: number;
 };
 
 type SearchDict = {
@@ -18,6 +19,7 @@ type SearchDict = {
   noResults: string;
   results: string;
   viewAll: string;
+  lowStock: string;
 };
 
 export function SearchOverlay({
@@ -136,8 +138,15 @@ export function SearchOverlay({
                               </span>
                             )}
                           </span>
-                          <span className="flex-1 font-serif text-lg leading-snug text-ink">
-                            {p.name}
+                          <span className="flex-1">
+                            <span className="block font-serif text-lg leading-snug text-ink">
+                              {p.name}
+                            </span>
+                            {p.stock > 0 && p.stock < 5 && (
+                              <span className="block text-xs font-semibold text-amber-700">
+                                ⚠️ {dict.lowStock}
+                              </span>
+                            )}
                           </span>
                           <span className="text-sm font-semibold text-burgundy">
                             {price} {lang === "ar" ? "ج.م" : "EGP"}

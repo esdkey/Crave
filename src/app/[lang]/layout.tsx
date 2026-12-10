@@ -51,6 +51,7 @@ export default async function RootLayout({
     price: p.price,
     salePrice: p.salePrice,
     image: p.primaryImage,
+    stock: p.stock,
   }));
 
   return (

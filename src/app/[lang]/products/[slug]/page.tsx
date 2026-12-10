@@ -44,15 +44,23 @@ export default async function ProductDetailPage({
           <div>
             <span
               className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${
-                product.isAvailable
+                product.isAvailable && product.stock > 0
                   ? "bg-burgundy/90 text-cream"
                   : "bg-ink/70 text-cream"
               }`}
             >
-              {product.isAvailable
+              {product.isAvailable && product.stock > 0
                 ? dict.common.inStock
                 : dict.common.outOfStock}
             </span>
+
+            {product.isAvailable &&
+              product.stock > 0 &&
+              product.stock < 5 && (
+                <p className="mt-2 text-sm font-semibold text-amber-700">
+                  ⚠️ {dict.common.lowStock}
+                </p>
+              )}
 
             <h1 className="mt-4 font-serif text-3xl text-ink md:text-4xl">
               {productLocalized.name}
@@ -91,7 +99,7 @@ export default async function ProductDetailPage({
             )}
 
             {/* Order form */}
-            {product.isAvailable && (
+            {product.isAvailable && product.stock > 0 && (
               <div className="mt-8 space-y-3">
                 <AddToCartButton
                   product={{
@@ -101,6 +109,7 @@ export default async function ProductDetailPage({
                     price: productLocalized.price,
                     salePrice: productLocalized.salePrice,
                     image: productLocalized.primaryImage,
+                    stock: product.stock,
                   }}
                   label={dict.product.addToCart}
                 />

@@ -19,6 +19,7 @@ type CartDict = {
   subtotal: string;
   checkout: string;
   backToCart: string;
+  lowStock: string;
 };
 
 type SearchDict = {
@@ -26,6 +27,7 @@ type SearchDict = {
   noResults: string;
   results: string;
   viewAll: string;
+  lowStock: string;
 };
 
 export function CartHost({

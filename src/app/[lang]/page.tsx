@@ -65,7 +65,7 @@ export default async function HomePage({
 
   const cardDict = {
     inStock: dict.common.inStock,
-                            lowStock: dict.common.lowStock,
+    lowStock: dict.common.lowStock,
     outOfStock: dict.common.outOfStock,
     currency: dict.common.currency,
   };

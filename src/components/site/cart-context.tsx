@@ -19,6 +19,10 @@ export type CartItem = {
   price: number;
   salePrice: number | null;
   image: string | null;
+  // Stock at add-to-cart time (optional: carts restored from older
+  // localStorage entries may not have it). Used only for the customer
+  // low-stock hint; the server re-validates real stock at checkout.
+  stock?: number;
   qty: number;
 };
 
