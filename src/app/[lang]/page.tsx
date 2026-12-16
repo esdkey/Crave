@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ProductCard } from "@/components/site/ProductCard";
+import { HeroImage } from "@/components/site/HeroImage";
 import { getDictionary, hasLocale, type Locale } from "./dictionaries";
 import { notFound } from "next/navigation";
 import {
@@ -61,8 +62,6 @@ export default async function HomePage({
     { quote: dict.home.t3Quote, name: dict.home.t3Name },
   ];
 
-  const brands = ["CRAVE", "MAISON", "ÉLIXIR", "OR", "VERDANT", "NOKTA"];
-
   const cardDict = {
     inStock: dict.common.inStock,
     lowStock: dict.common.lowStock,
@@ -72,28 +71,22 @@ export default async function HomePage({
 
   return (
     <div>
-      {/* Hero — full-bleed image with overlaid headline */}
-      <section className="relative flex min-h-[78vh] items-center overflow-hidden">
-        <Image
-          src="/background-2.jpg"
-          alt=""
-          fill
-          priority
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/85 via-ink/55 to-ink/20" aria-hidden />
-        <Container className="relative">
-          <div className="max-w-xl text-cream">
+      {/* Hero — mobile: image on top with text below; md+: full-bleed image with overlaid headline */}
+      <section className="flex flex-col overflow-hidden bg-cream md:relative md:min-h-[78vh] md:flex-row md:items-center md:bg-transparent">
+        <HeroImage lang={lang as Locale} />
+        <div className="absolute inset-0 hidden bg-gradient-to-r from-ink/85 via-ink/55 to-ink/20 md:block" aria-hidden />
+        <Container className="relative py-10 md:py-0">
+          <div className="max-w-xl text-ink md:text-cream">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-gold">
               {dict.home.heroKicker}
             </p>
-            <h1 className="mt-4 font-serif text-5xl font-bold leading-[1.05] text-white md:text-7xl">
+            <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.05] text-ink md:text-7xl md:text-white">
               {dict.home.heroOverlay1}
               <br />
               {dict.home.heroOverlay2}{" "}
               <span className="text-gold">{dict.home.heroOverlay3}</span>
             </h1>
-            <p className="mt-5 max-w-md text-base text-white/85 md:text-lg">
+            <p className="mt-5 max-w-md text-base text-ink/70 md:text-lg md:text-white/85">
               {dict.home.heroSubtitle}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -103,7 +96,7 @@ export default async function HomePage({
               <ButtonLink
                 href={`/${lang}/about`}
                 variant="outline"
-                className="border-cream/60 text-cream hover:bg-cream hover:text-burgundy"
+                className="border-burgundy/40 text-burgundy hover:bg-burgundy hover:text-cream md:border-cream/60 md:text-cream md:hover:bg-cream md:hover:text-burgundy"
               >
                 {dict.home.ctaAbout}
               </ButtonLink>
@@ -112,20 +105,21 @@ export default async function HomePage({
         </Container>
       </section>
 
-      {/* Brand strip */}
+      {/* Perfume names strip — real product names, linked to their pages */}
       <section className="border-b border-burgundy/10 bg-cream py-10">
         <Container>
           <p className="text-center text-xs font-medium uppercase tracking-[0.35em] text-ink/40">
             {dict.home.brandsTitle}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
-            {brands.map((b) => (
-              <span
-                key={b}
+            {allProducts.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/${lang}/products/${p.slug}`}
                 className="font-serif text-2xl tracking-[0.2em] text-ink/25 transition-colors hover:text-ink/50 sm:text-3xl"
               >
-                {b}
-              </span>
+                {p.name}
+              </Link>
             ))}
           </div>
         </Container>

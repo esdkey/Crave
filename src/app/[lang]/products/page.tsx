@@ -26,8 +26,14 @@ export default async function ProductsPage({
   const all = (await getProducts()).map((p) =>
     localizedProduct(p, lang as Locale),
   );
+  // Unisex products show under both Him and Her; the Unisex tab itself
+  // lists only unisex products.
   const products = activeCat
-    ? all.filter((p) => p.category === activeCat)
+    ? all.filter(
+        (p) =>
+          p.category === activeCat ||
+          (activeCat !== "UNISEX" && p.category === "UNISEX"),
+      )
     : all;
 
   const tabs = [

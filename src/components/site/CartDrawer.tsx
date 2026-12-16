@@ -151,10 +151,11 @@ export function CartDrawer({
             <p className="font-serif text-2xl text-ink">{dict.empty}</p>
             <p className="text-sm text-ink/60">{dict.emptyMessage}</p>
             <Link
-              href={`/${lang}/login`}
-              className="text-sm font-medium text-burgundy underline-offset-4 hover:underline"
+              href={`/${lang}/products`}
+              onClick={closeDrawer}
+              className="rounded-full bg-burgundy px-6 py-3 text-sm font-medium text-cream transition-colors hover:bg-burgundy-dark"
             >
-              {dict.emptyMessage}
+              {dict.continueShopping}
             </Link>
           </div>
         ) : checkoutOpen ? (
@@ -374,7 +375,7 @@ export function CartDrawer({
           <div className="space-y-3 border-t border-burgundy/10 px-5 py-4">
             <div className="flex items-baseline justify-between">
               <span className="text-sm text-ink/60">{dict.total}</span>
-              <span className="font-serif text-2xl text-burgundy">
+              <span className="font-arabic text-2xl font-bold tabular-nums text-burgundy">
                 {subtotal} {lang === "ar" ? "ج.م" : "EGP"}
               </span>
             </div>

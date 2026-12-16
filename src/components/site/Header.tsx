@@ -103,7 +103,7 @@ export function Header({
 
           {/* Right zone — icons */}
           <div className="flex items-center justify-end gap-2">
-            <HeaderActions lang={lang} />
+            <HeaderActions />
             <LanguageSwitcher lang={lang} />
           </div>
         </div>

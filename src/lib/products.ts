@@ -28,9 +28,14 @@ export const getFeaturedProducts = cache(async () => {
 
 export const getProductsByCategory = cache(
   async (category: "HIM" | "HER" | "UNISEX") => {
+    // Unisex products also appear under Him/Her (their home category cards
+    // included). Exact-category products sort first (enum order puts
+    // HIM/HER before UNISEX) so a section cover prefers its own category.
+    const categories: Array<"HIM" | "HER" | "UNISEX"> =
+      category === "UNISEX" ? ["UNISEX"] : [category, "UNISEX"];
     return prisma.product.findMany({
-      where: { isAvailable: true, category },
-      orderBy: { createdAt: "asc" },
+      where: { isAvailable: true, category: { in: categories } },
+      orderBy: [{ category: "asc" }, { createdAt: "asc" }],
       take: 4,
       include: withImages,
     });

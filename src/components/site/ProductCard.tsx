@@ -10,6 +10,9 @@ type CardProduct = {
   price: number;
   salePrice: number | null;
   primaryImage: string | null;
+  // Ordered gallery images (first is the cover); the second one is shown
+  // on hover/focus when present.
+  images?: Array<{ url: string }>;
 };
 
 type CardDict = {
@@ -30,6 +33,9 @@ export function ProductCard({
 }) {
   const onSale =
     product.salePrice != null && product.salePrice < product.price;
+  const secondImage = product.images?.[1]?.url ?? null;
+  const hasSecondImage =
+    !!secondImage && secondImage !== product.primaryImage;
 
   return (
     <Link
@@ -38,13 +44,28 @@ export function ProductCard({
     >
       <div className="relative aspect-square overflow-hidden bg-cream-dark">
         {product.primaryImage ? (
-          <Image
-            src={product.primaryImage}
-            alt={product.name}
-            fill
-            className="object-cover transition-transform duration-700 group-hover:scale-110"
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-          />
+          <>
+            <Image
+              src={product.primaryImage}
+              alt={product.name}
+              fill
+              className={
+                hasSecondImage
+                  ? "object-cover transition duration-700 group-hover:scale-110 group-hover:opacity-0 group-focus-visible:scale-110 group-focus-visible:opacity-0"
+                  : "object-cover transition-transform duration-700 group-hover:scale-110"
+              }
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+            />
+            {hasSecondImage && (
+              <Image
+                src={secondImage!}
+                alt={product.name}
+                fill
+                className="scale-110 object-cover opacity-0 transition duration-700 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+              />
+            )}
+          </>
         ) : (
           <div className="flex h-full items-center justify-center p-6">
             <span className="font-serif text-3xl tracking-[0.3em] text-burgundy/40">
