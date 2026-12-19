@@ -31,3 +31,9 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Build application
+        run: npm run build
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      
