@@ -60,16 +60,29 @@ model Product {
   nameEn        String
   descriptionAr String
   descriptionEn String
-  storyAr       String? // optional fragrance story
-  storyEn       String? // optional fragrance story
+  introAr       String? // short line shown under the stock badge on the product page
+  introEn       String?
+  storyAr       String? // fragrance notes (top/heart/base labels + values)
+  storyEn       String?
   price         Float
   salePrice     Float? // discounted price (shown with old price struck through)
   isAvailable   Boolean        @default(true) // shown to customer
-  stock         Int            @default(0) // hidden from customer
+  stock         Int            @default(0) // shown to customer only as count when < 5
   featured      Boolean        @default(false) // show on home page
+  bestSeller    Boolean        @default(false) // admin-picked "Best Sellers" rail on home
   category      Category       @default(UNISEX)
+  topNotesAr    String?
+  topNotesEn    String?
+  heartNotesAr  String?
+  heartNotesEn  String?
+  baseNotesAr   String?
+  baseNotesEn   String?
+  season        String? // e.g. "Autumn / Winter"
+  usageAr       String?
+  usageEn       String?
   images        ProductImage[]
   orders        Order[]
+  reviews       Review[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -93,6 +106,9 @@ model Order {
   productId         String?
   customerName      String
   phone             String
+  secondPhone       String?
+  governorate       String?
+  city              String?
   address           String
   paymentMethod     PaymentMethod @default(COD)
   paymentScreenshot String? // uploaded proof-of-payment image (storage path)
@@ -116,6 +132,20 @@ model Notification {
   message   String
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  author    String
+  rating    Int // 1..5 stars
+  comment   String
+  imageUrl  String? // optional customer-uploaded photo (storage path)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([createdAt])
 }
 
 // Key/value site settings (editable from the dashboard), e.g. payment numbers.

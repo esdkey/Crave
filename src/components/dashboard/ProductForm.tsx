@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { ProductFormState } from "@/lib/actions/dashboard";
@@ -11,11 +11,13 @@ type ProductFormDict = {
   formSlug: string;
   formPrice: string;
   formSalePrice: string;
+  formDiscountPercent: string;
   formStock: string;
   lowStock: string;
   noStock: string;
   formAvailable: string;
   formFeatured: string;
+  formBestSeller: string;
   formCategory: string;
   categoryHim: string;
   categoryHer: string;
@@ -23,10 +25,25 @@ type ProductFormDict = {
   formImages: string;
   formStay: string;
   formCover: string;
+  formHover: string;
+  formMoveUp: string;
+  formMoveDown: string;
+  formImagesOrderHint: string;
+  formIntroAr: string;
+  formIntroEn: string;
   formDescAr: string;
   formDescEn: string;
   formStoryAr: string;
   formStoryEn: string;
+  formTopNotesAr: string;
+  formTopNotesEn: string;
+  formHeartNotesAr: string;
+  formHeartNotesEn: string;
+  formBaseNotesAr: string;
+  formBaseNotesEn: string;
+  formSeason: string;
+  formUsageAr: string;
+  formUsageEn: string;
   removeImage: string;
   imagesNote: string;
   formErrorImageTooLarge: string;
@@ -43,6 +60,13 @@ type FormAction = (
 ) => Promise<ProductFormState>;
 
 type ExistingImage = { id: string; url: string };
+
+// Unified ordered gallery: existing DB images and newly picked files are
+// interleaved in one list — index 0 is the storefront cover, index 1 is
+// the hover image. The server reads the submitted `imageOrder` tokens.
+type ImageItem =
+  | { kind: "existing"; id: string; url: string }
+  | { kind: "new"; key: string; file: File; url: string };
 
 export function ProductForm({
   action,
@@ -65,17 +89,91 @@ export function ProductForm({
     stock: number;
     isAvailable: boolean;
     featured: boolean;
+    bestSeller?: boolean;
     category: "HIM" | "HER" | "UNISEX";
     descriptionAr: string;
     descriptionEn: string;
+    introAr?: string | null;
+    introEn?: string | null;
     storyAr: string | null;
     storyEn: string | null;
+    topNotesAr?: string | null;
+    topNotesEn?: string | null;
+    heartNotesAr?: string | null;
+    heartNotesEn?: string | null;
+    baseNotesAr?: string | null;
+    baseNotesEn?: string | null;
+    season?: string | null;
+    usageAr?: string | null;
+    usageEn?: string | null;
     images: ExistingImage[];
   };
 }) {
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [imageItems, setImageItems] = useState<ImageItem[]>(() =>
+    (product?.images ?? []).map((img) => ({
+      kind: "existing" as const,
+      id: img.id,
+      url: img.url,
+    })),
+  );
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   // Live stock value so the "almost out" warning follows what the admin types.
   const [stockValue, setStockValue] = useState(product?.stock ?? 0);
+
+  // Price / discount % / sale price are kept in sync whichever field the
+  // admin edits: percent -> sale price, or sale price -> percent.
+  const formatNum = (n: number) => String(Math.round(n * 100) / 100);
+  const deriveDiscount = (price: number, sale: number) =>
+    price > 0 && sale > 0 && sale < price
+      ? formatNum((1 - sale / price) * 100)
+      : "";
+  const [priceValue, setPriceValue] = useState(product?.price?.toString() ?? "");
+  const [salePriceValue, setSalePriceValue] = useState(
+    product?.salePrice?.toString() ?? "",
+  );
+  const [discountValue, setDiscountValue] = useState(() =>
+    product?.salePrice != null && product.price > 0
+      ? deriveDiscount(product.price, product.salePrice)
+      : "",
+  );
+
+  function handlePriceChange(value: string) {
+    setPriceValue(value);
+    const p = Number.parseFloat(value);
+    if (Number.isNaN(p)) return;
+    const d = Number.parseFloat(discountValue);
+    const s = Number.parseFloat(salePriceValue);
+    if (!Number.isNaN(d) && d > 0) {
+      setSalePriceValue(formatNum(p * (1 - d / 100)));
+    } else if (!Number.isNaN(s) && s > 0) {
+      setDiscountValue(deriveDiscount(p, s) || "0");
+    }
+  }
+
+  function handleDiscountChange(value: string) {
+    setDiscountValue(value);
+    const p = Number.parseFloat(priceValue);
+    const d = Number.parseFloat(value);
+    if (value === "" || Number.isNaN(d) || d <= 0) {
+      setSalePriceValue("");
+      return;
+    }
+    if (!Number.isNaN(p) && d <= 100) {
+      setSalePriceValue(formatNum(p * (1 - d / 100)));
+    }
+  }
+
+  function handleSalePriceChange(value: string) {
+    setSalePriceValue(value);
+    const p = Number.parseFloat(priceValue);
+    const s = Number.parseFloat(value);
+    if (value === "") {
+      setDiscountValue("");
+    } else if (!Number.isNaN(p) && !Number.isNaN(s)) {
+      setDiscountValue(s < p ? deriveDiscount(p, s) : "0");
+    }
+  }
   const [state, formAction, pending] = useActionState(action, undefined);
   const router = useRouter();
 
@@ -97,11 +195,59 @@ export function ProductForm({
     }
   }, [state, pending, router, lang]);
 
-  function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    const urls = files.map((f) => URL.createObjectURL(f));
-    setPreviews((prev) => [...prev, ...urls]);
+  // Keep the hidden file input's files in the same order as the new items
+  // in the unified list, so a plain form submit uploads them correctly.
+  function syncFileInput(items: ImageItem[]) {
+    const input = fileInputRef.current;
+    if (!input) return;
+    const dt = new DataTransfer();
+    for (const item of items) {
+      if (item.kind === "new") dt.items.add(item.file);
+    }
+    input.files = dt.files;
   }
+
+  function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files ?? []);
+    if (!selected.length) return;
+    const added: ImageItem[] = selected.map((file) => ({
+      kind: "new",
+      key: crypto.randomUUID(),
+      file,
+      url: URL.createObjectURL(file),
+    }));
+    const next = [...imageItems, ...added];
+    setImageItems(next);
+    syncFileInput(next);
+  }
+
+  function moveImage(index: number, dir: -1 | 1) {
+    const target = index + dir;
+    if (target < 0 || target >= imageItems.length) return;
+    const next = [...imageItems];
+    [next[index], next[target]] = [next[target], next[index]];
+    setImageItems(next);
+    syncFileInput(next);
+  }
+
+  function removeImage(index: number) {
+    const item = imageItems[index];
+    if (item.kind === "existing") {
+      setRemovedIds((prev) => [...prev, item.id]);
+    } else {
+      URL.revokeObjectURL(item.url);
+    }
+    const next = imageItems.filter((_, i) => i !== index);
+    setImageItems(next);
+    syncFileInput(next);
+  }
+
+  // Order tokens sent with the form: "e:<id>" for existing images and
+  // "n:<k>" for the k-th newly picked file (in final list order).
+  let newCounter = 0;
+  const imageOrderTokens = imageItems.map((item) =>
+    item.kind === "existing" ? `e:${item.id}` : `n:${newCounter++}`,
+  );
 
   return (
     <form
@@ -110,6 +256,10 @@ export function ProductForm({
     >
       <input type="hidden" name="lang" value={lang} />
       {product && <input type="hidden" name="id" value={product.id} />}
+      <input type="hidden" name="imageOrder" value={JSON.stringify(imageOrderTokens)} />
+      {removedIds.map((id) => (
+        <input key={id} type="hidden" name="existingRemove" value={id} />
+      ))}
 
       {errorMessage && (
         <p className="rounded-xl bg-burgundy/10 px-4 py-3 text-sm font-semibold text-burgundy">
@@ -148,15 +298,28 @@ export function ProductForm({
           name="price"
           type="number"
           step="0.01"
-          defaultValue={product?.price}
+          value={priceValue}
+          onChange={(e) => handlePriceChange(e.target.value)}
           required
+        />
+        <FieldInput
+          label={dict.formDiscountPercent}
+          name="discountPercent"
+          type="number"
+          step="0.1"
+          min="0"
+          max="100"
+          value={discountValue}
+          onChange={(e) => handleDiscountChange(e.target.value)}
+          placeholder="0"
         />
         <FieldInput
           label={dict.formSalePrice}
           name="salePrice"
           type="number"
           step="0.01"
-          defaultValue={product?.salePrice ?? ""}
+          value={salePriceValue}
+          onChange={(e) => handleSalePriceChange(e.target.value)}
           placeholder=""
         />
       </div>
@@ -206,57 +369,84 @@ export function ProductForm({
             name="featured"
             defaultChecked={product?.featured ?? false}
           />
+          <CheckField
+            label={dict.formBestSeller}
+            name="bestSeller"
+            defaultChecked={product?.bestSeller ?? false}
+          />
         </div>
       </div>
 
-      {/* Images */}
+      {/* Images — unified ordered list (existing + newly picked files) */}
       <div>
         <label className="mb-2 block text-sm font-semibold text-slate-700">
           {dict.formImages}
         </label>
+        <p className="mb-3 text-xs text-slate-500">
+          {dict.formImagesOrderHint}
+        </p>
 
-        {/* Existing images */}
-        {product && product.images.length > 0 && (
-          <div className="mb-4">
-            <p className="mb-2 text-sm font-medium text-slate-500">
-              {dict.formStay}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              {product.images.map((img, i) => (
-                <label
-                  key={img.id}
-                  className="group relative block h-24 w-24 cursor-pointer overflow-hidden rounded-xl border border-slate-200"
-                >
-                  <Image
-                    src={img.url}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    sizes="96px"
-                  />
-                  {i === 0 && (
-                    <span className="absolute left-0 top-0 rounded-br-lg bg-burgundy px-1.5 py-0.5 text-[10px] font-bold text-cream">
-                      {dict.formCover}
-                    </span>
-                  )}
-                  <span className="absolute inset-0 grid place-items-center bg-black/50 text-center text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                    <span>
-                      {dict.removeImage}
-                      <input
-                        type="checkbox"
-                        name="existingRemove"
-                        value={img.id}
-                        className="ml-1 accent-burgundy"
-                      />
-                    </span>
+        {imageItems.length > 0 && (
+          <div className="mb-4 flex flex-wrap gap-3">
+            {imageItems.map((item, i) => (
+              <div
+                key={item.kind === "existing" ? item.id : item.key}
+                className="relative h-28 w-24 overflow-hidden rounded-xl border border-slate-200"
+              >
+                <Image
+                  src={item.url}
+                  alt=""
+                  fill
+                  className="object-cover"
+                  sizes="96px"
+                />
+                {i === 0 && (
+                  <span className="absolute left-0 top-0 rounded-br-lg bg-burgundy px-1.5 py-0.5 text-[10px] font-bold text-cream">
+                    {dict.formCover}
                   </span>
-                </label>
-              ))}
-            </div>
+                )}
+                {i === 1 && (
+                  <span className="absolute left-0 top-0 rounded-br-lg bg-gold px-1.5 py-0.5 text-[10px] font-bold text-cream">
+                    {dict.formHover}
+                  </span>
+                )}
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 px-1 py-0.5 text-white">
+                  <button
+                    type="button"
+                    onClick={() => moveImage(i, -1)}
+                    disabled={i === 0}
+                    aria-label={dict.formMoveUp}
+                    title={dict.formMoveUp}
+                    className="px-1.5 text-sm leading-none disabled:opacity-30"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(i)}
+                    aria-label={dict.removeImage}
+                    title={dict.removeImage}
+                    className="px-1.5 text-sm leading-none"
+                  >
+                    ✕
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveImage(i, 1)}
+                    disabled={i === imageItems.length - 1}
+                    aria-label={dict.formMoveDown}
+                    title={dict.formMoveDown}
+                    className="px-1.5 text-sm leading-none disabled:opacity-30"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Upload new */}
+        {/* Upload new (appended to the ordered list above) */}
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition-colors hover:border-burgundy hover:bg-burgundy/5">
           <span className="text-2xl">🖼️</span>
           <span className="text-sm font-semibold text-slate-600">
@@ -264,6 +454,7 @@ export function ProductForm({
           </span>
           <span className="text-xs text-slate-400">{dict.imagesNote}</span>
           <input
+            ref={fileInputRef}
             type="file"
             name="images"
             accept="image/*"
@@ -272,22 +463,22 @@ export function ProductForm({
             className="sr-only"
           />
         </label>
-
-        {previews.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-3">
-            {previews.map((src, i) => (
-              <div
-                key={`${src}-${i}`}
-                className="relative h-24 w-24 overflow-hidden rounded-xl border border-slate-200"
-              >
-                <Image src={src} alt="" fill className="object-cover" sizes="96px" />
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Descriptions & stories */}
+      {/* Short intro (under stock badge) + full descriptions & stories */}
+      <FieldArea
+        label={dict.formIntroAr}
+        name="introAr"
+        defaultValue={product?.introAr ?? ""}
+        dir="rtl"
+        span
+      />
+      <FieldArea
+        label={dict.formIntroEn}
+        name="introEn"
+        defaultValue={product?.introEn ?? ""}
+        span
+      />
       <FieldArea
         label={dict.formDescAr}
         name="descriptionAr"
@@ -317,6 +508,60 @@ export function ProductForm({
         span
       />
 
+      {/* Fragrance notes + usage (shown in product page accordions) */}
+      <FieldInput
+        label={dict.formTopNotesAr}
+        name="topNotesAr"
+        defaultValue={product?.topNotesAr ?? ""}
+        dir="rtl"
+      />
+      <FieldInput
+        label={dict.formTopNotesEn}
+        name="topNotesEn"
+        defaultValue={product?.topNotesEn ?? ""}
+      />
+      <FieldInput
+        label={dict.formHeartNotesAr}
+        name="heartNotesAr"
+        defaultValue={product?.heartNotesAr ?? ""}
+        dir="rtl"
+      />
+      <FieldInput
+        label={dict.formHeartNotesEn}
+        name="heartNotesEn"
+        defaultValue={product?.heartNotesEn ?? ""}
+      />
+      <FieldInput
+        label={dict.formBaseNotesAr}
+        name="baseNotesAr"
+        defaultValue={product?.baseNotesAr ?? ""}
+        dir="rtl"
+      />
+      <FieldInput
+        label={dict.formBaseNotesEn}
+        name="baseNotesEn"
+        defaultValue={product?.baseNotesEn ?? ""}
+      />
+      <FieldInput
+        label={dict.formSeason}
+        name="season"
+        defaultValue={product?.season ?? ""}
+        placeholder="Autumn / Winter"
+      />
+      <FieldArea
+        label={dict.formUsageAr}
+        name="usageAr"
+        defaultValue={product?.usageAr ?? ""}
+        dir="rtl"
+        span
+      />
+      <FieldArea
+        label={dict.formUsageEn}
+        name="usageEn"
+        defaultValue={product?.usageEn ?? ""}
+        span
+      />
+
       <button
         type="submit"
         disabled={pending}
@@ -332,20 +577,26 @@ function FieldInput({
   label,
   name,
   defaultValue,
+  value,
   required,
   type = "text",
   placeholder,
   step,
+  min,
+  max,
   dir,
   onChange,
 }: {
   label: string;
   name: string;
   defaultValue?: string | number;
+  value?: string | number;
   required?: boolean;
   type?: string;
   placeholder?: string;
   step?: string;
+  min?: string;
+  max?: string;
   dir?: "rtl" | "ltr";
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
@@ -359,8 +610,11 @@ function FieldInput({
         name={name}
         type={type}
         step={step}
+        min={min}
+        max={max}
         required={required}
         defaultValue={defaultValue}
+        value={value}
         placeholder={placeholder}
         dir={dir}
         onChange={onChange}

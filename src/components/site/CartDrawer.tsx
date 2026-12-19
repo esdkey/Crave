@@ -7,6 +7,7 @@ import { useCart } from "./cart-context";
 import type { Locale } from "@/app/[lang]/dictionaries";
 import type { OrderDict } from "./OrderForm";
 import { submitCartOrder } from "@/lib/actions/order";
+import { GOVERNORATES } from "@/lib/governorates";
 
 type CartDict = {
   title: string;
@@ -188,7 +189,51 @@ export function CartDrawer({
             )}
 
             <CartField id="cart-customerName" label={orderDict.name} name="customerName" />
-            <CartField id="cart-phone" label={orderDict.phone} name="phone" type="tel" />
+            <CartField
+              id="cart-phone"
+              label={orderDict.phone}
+              name="phone"
+              type="tel"
+              pattern="01[012][0-9]{8}"
+              inputMode="numeric"
+              hint={orderDict.phoneHint}
+            />
+            <CartField
+              id="cart-secondPhone"
+              label={orderDict.secondPhone}
+              name="secondPhone"
+              type="tel"
+              pattern="01[012][0-9]{8}"
+              inputMode="numeric"
+              required={false}
+            />
+
+            <div>
+              <label
+                htmlFor="cart-governorate"
+                className="mb-1 block text-sm font-medium text-ink"
+              >
+                {orderDict.governorate}
+              </label>
+              <select
+                id="cart-governorate"
+                name="governorate"
+                required
+                defaultValue=""
+                className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+              >
+                <option value="" disabled>
+                  {orderDict.governorate}
+                </option>
+                {GOVERNORATES.map((g) => (
+                  <option key={g.en} value={lang === "en" ? g.en : g.ar}>
+                    {lang === "en" ? g.en : g.ar}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <CartField id="cart-city" label={orderDict.city} name="city" />
             <CartField id="cart-address" label={orderDict.address} name="address" />
 
             <div>
@@ -404,11 +449,19 @@ function CartField({
   label,
   name,
   type = "text",
+  required = true,
+  pattern,
+  inputMode,
+  hint,
 }: {
   id: string;
   label: string;
   name: string;
   type?: string;
+  required?: boolean;
+  pattern?: string;
+  inputMode?: "numeric" | "tel" | "text";
+  hint?: string;
 }) {
   return (
     <div>
@@ -419,9 +472,12 @@ function CartField({
         id={id}
         name={name}
         type={type}
-        required
+        required={required}
+        pattern={pattern}
+        inputMode={inputMode}
         className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
       />
+      {hint && <p className="mt-1 text-xs text-ink/50">{hint}</p>}
     </div>
   );
 }

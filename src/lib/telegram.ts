@@ -9,6 +9,7 @@ export async function sendOrderNotification(payload: {
   orderId: string;
   customerName: string;
   phone: string;
+  secondPhone?: string;
   productName: string;
   quantity: number;
   unitPrice?: number; // omitted for multi-item carts (prices differ per item)
@@ -29,6 +30,7 @@ export async function sendOrderNotification(payload: {
     `📦 المنتج: ${payload.productName}`,
     `👤 الاسم: ${payload.customerName}`,
     `📞 التليفون: ${payload.phone}`,
+    ...(payload.secondPhone ? [`📱 تليفون آخر: ${payload.secondPhone}`] : []),
     `📍 العنوان: ${payload.address}`,
     `💳 طريقة الدفع: ${payload.paymentMethod}`,
     `🔢 الكمية: ${payload.quantity}`,

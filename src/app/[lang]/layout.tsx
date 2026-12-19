@@ -1,4 +1,4 @@
-import { Cormorant_Garamond, Inter, Cairo } from "next/font/google";
+import { Cormorant_Garamond, EB_Garamond, Inter, Cairo } from "next/font/google";
 import { notFound } from "next/navigation";
 import { getDictionary, hasLocale, type Locale } from "./dictionaries";
 import { Header } from "@/components/site/Header";
@@ -12,6 +12,13 @@ import "@/app/globals.css";
 
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const ebGaramond = EB_Garamond({
+  variable: "--font-eb-garamond",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
@@ -58,7 +65,7 @@ export default async function RootLayout({
     <html
       lang={lang}
       dir={lang === "ar" ? "rtl" : "ltr"}
-      className={`${cormorant.variable} ${inter.variable} ${cairo.variable} antialiased`}
+      className={`${cormorant.variable} ${ebGaramond.variable} ${inter.variable} ${cairo.variable} antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <CartProvider>
@@ -66,7 +73,10 @@ export default async function RootLayout({
             nav={dict.nav}
             categories={dict.categories}
             lang={lang as Locale}
-            announcement={dict.home.announcement}
+            announcement={{
+              ...dict.home.announcement,
+              messages: dict.home.marquee,
+            }}
           />
           <CartHost
             lang={lang as Locale}

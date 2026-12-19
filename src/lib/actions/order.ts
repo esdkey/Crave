@@ -20,9 +20,19 @@ function effectivePrice(product: Pick<Product, "price" | "salePrice">) {
 
 const quantitySchema = z.coerce.number().int().min(1).max(99).default(1);
 
+const PHONE_REGEX = /^01[012]\d{8}$/;
+const PHONE_MESSAGE = "Phone must be 11 digits starting with 010, 011 or 012";
+
 const customerSchema = {
   customerName: z.string().min(2),
-  phone: z.string().min(6),
+  phone: z.string().regex(PHONE_REGEX, PHONE_MESSAGE),
+  // Optional second number: empty form value means "not provided".
+  secondPhone: z
+    .union([z.literal(""), z.string().regex(PHONE_REGEX, PHONE_MESSAGE)])
+    .optional()
+    .transform((v) => v || undefined),
+  governorate: z.string().min(2),
+  city: z.string().min(2),
   address: z.string().min(3),
   paymentMethod: z.enum(["COD", "VODAFONE_CASH", "INSTAPAY"]),
   notes: z.string().optional().default(""),
@@ -50,6 +60,9 @@ export type OrderFormState = {
   errors?: {
     customerName?: string[];
     phone?: string[];
+    secondPhone?: string[];
+    governorate?: string[];
+    city?: string[];
     address?: string[];
     paymentMethod?: string[];
     productId?: string[];
@@ -125,6 +138,9 @@ export async function submitOrder(
     quantity: formData.get("quantity"),
     customerName: formData.get("customerName"),
     phone: formData.get("phone"),
+    secondPhone: formData.get("secondPhone"),
+    governorate: formData.get("governorate"),
+    city: formData.get("city"),
     address: formData.get("address"),
     paymentMethod: formData.get("paymentMethod"),
     notes: formData.get("notes"),
@@ -136,8 +152,18 @@ export async function submitOrder(
     };
   }
 
-  const { productId, quantity, customerName, phone, address, paymentMethod, notes } =
-    parsed.data;
+  const {
+    productId,
+    quantity,
+    customerName,
+    phone,
+    secondPhone,
+    governorate,
+    city,
+    address,
+    paymentMethod,
+    notes,
+  } = parsed.data;
 
   let screenshotUrl: string | null = null;
   try {
@@ -164,6 +190,9 @@ export async function submitOrder(
           ...snapshot,
           customerName,
           phone,
+          secondPhone,
+          governorate,
+          city,
           address,
           paymentMethod,
           notes: notes || undefined,
@@ -182,6 +211,7 @@ export async function submitOrder(
       orderId: order.id.slice(0, 8),
       customerName,
       phone,
+      secondPhone,
       productName: `${product.nameAr} / ${product.nameEn}`,
       quantity: snapshot.quantity,
       unitPrice: snapshot.unitPrice,
@@ -220,6 +250,9 @@ export async function submitCartOrder(
   const parsed = cartOrderSchema.safeParse({
     customerName: formData.get("customerName"),
     phone: formData.get("phone"),
+    secondPhone: formData.get("secondPhone"),
+    governorate: formData.get("governorate"),
+    city: formData.get("city"),
     address: formData.get("address"),
     paymentMethod: formData.get("paymentMethod"),
     notes: formData.get("notes"),
@@ -230,8 +263,17 @@ export async function submitCartOrder(
     return { message: "orderForm.error" };
   }
 
-  const { customerName, phone, address, paymentMethod, notes, items } =
-    parsed.data;
+  const {
+    customerName,
+    phone,
+    secondPhone,
+    governorate,
+    city,
+    address,
+    paymentMethod,
+    notes,
+    items,
+  } = parsed.data;
 
   // Merge duplicate product lines defensively (cart keeps items unique).
   const merged = new Map<string, number>();
@@ -278,6 +320,9 @@ export async function submitCartOrder(
               ...snapshot,
               customerName,
               phone,
+              secondPhone,
+              governorate,
+              city,
               address,
               paymentMethod,
               notes: notes || undefined,
@@ -298,6 +343,7 @@ export async function submitCartOrder(
       orderId: created[0].id.slice(0, 8),
       customerName,
       phone,
+      secondPhone,
       productName: snapshots
         .map((s) => `${s.productNameAr} / ${s.productNameEn} ×${s.quantity}`)
         .join("، "),

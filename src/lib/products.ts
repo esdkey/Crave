@@ -21,7 +21,15 @@ export const getFeaturedProducts = cache(async () => {
   return prisma.product.findMany({
     where: { isAvailable: true, featured: true },
     orderBy: { createdAt: "asc" },
-    take: 4,
+    include: withImages,
+  });
+});
+
+/** Admin-picked "Best Sellers" for the home rail (dashboard checkbox). */
+export const getBestSellerProducts = cache(async () => {
+  return prisma.product.findMany({
+    where: { isAvailable: true, bestSeller: true },
+    orderBy: { createdAt: "asc" },
     include: withImages,
   });
 });

@@ -13,46 +13,85 @@ type CardProduct = {
   // Ordered gallery images (first is the cover); the second one is shown
   // on hover/focus when present.
   images?: Array<{ url: string }>;
+  // Optional display extras for the reference-style card.
+  categoryLabel?: string;
+  intro?: string | null;
+  ratingAvg?: number;
+  ratingCount?: number;
 };
 
-type CardDict = {
+export type CardDict = {
   inStock: string;
   outOfStock: string;
   lowStock: string;
   currency: string;
 };
 
+function Stars({ value, size = 14 }: { value: number; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-hidden>
+      {[1, 2, 3, 4, 5].map((s) => (
+        <svg
+          key={s}
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          className={s <= Math.round(value) ? "fill-[#f7c948]" : "fill-black/25"}
+        >
+          <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Reference-style product card: category badge top-left, image (hover swaps
+ * to the second gallery image), name + subtitle line, rating stars + count,
+ * and price line. The whole card links to the product page.
+ */
 export function ProductCard({
   product,
   lang,
   dict,
+  variant = "grid",
 }: {
   product: CardProduct;
   lang: Locale;
   dict: CardDict;
+  variant?: "grid" | "rail";
 }) {
   const onSale =
     product.salePrice != null && product.salePrice < product.price;
   const secondImage = product.images?.[1]?.url ?? null;
   const hasSecondImage =
     !!secondImage && secondImage !== product.primaryImage;
+  const out = !product.isAvailable || product.stock === 0;
+  const displayPrice = onSale ? product.salePrice : product.price;
 
   return (
-    <Link
-      href={`/${lang}/products/${product.slug}`}
-      className="group relative flex flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-soft shadow-card-hover"
+    <article
+      className={
+        variant === "rail"
+          ? "group w-[240px] shrink-0 snap-start sm:w-[280px]"
+          : "group w-full"
+      }
     >
-      <div className="relative aspect-square overflow-hidden bg-cream-dark">
+      <div className="relative aspect-[4/5] overflow-hidden bg-neutral-50">
         {product.primaryImage ? (
-          <>
+          <Link
+            href={`/${lang}/products/${product.slug}`}
+            className="absolute inset-0"
+            aria-label={product.name}
+          >
             <Image
               src={product.primaryImage}
               alt={product.name}
               fill
               className={
                 hasSecondImage
-                  ? "object-cover transition duration-700 group-hover:scale-110 group-hover:opacity-0 group-focus-visible:scale-110 group-focus-visible:opacity-0"
-                  : "object-cover transition-transform duration-700 group-hover:scale-110"
+                  ? "object-contain p-2 transition duration-500 group-hover:opacity-0 group-focus-within:opacity-0"
+                  : "object-contain p-2 transition duration-500 group-hover:scale-105"
               }
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
             />
@@ -61,74 +100,71 @@ export function ProductCard({
                 src={secondImage!}
                 alt={product.name}
                 fill
-                className="scale-110 object-cover opacity-0 transition duration-700 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                className="object-contain p-2 opacity-0 transition duration-500 group-hover:opacity-100 group-focus-within:opacity-100"
                 sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
               />
             )}
-          </>
+          </Link>
         ) : (
-          <div className="flex h-full items-center justify-center p-6">
-            <span className="font-serif text-3xl tracking-[0.3em] text-burgundy/40">
+          <Link
+            href={`/${lang}/products/${product.slug}`}
+            className="absolute inset-0 flex items-center justify-center"
+            aria-label={product.name}
+          >
+            <span className="font-eb text-3xl tracking-[0.3em] text-black/25">
               CRAVE
             </span>
-          </div>
+          </Link>
         )}
 
-        {/* Sale badge */}
-        {onSale && (
-          <span
-            className={`absolute top-3 ${lang === "ar" ? "right-3" : "left-3"} rounded-full bg-gold px-3 py-1 text-xs font-semibold text-cream`}
-          >
-            {Math.round((1 - product.salePrice! / product.price) * 100)}%
+        {product.categoryLabel && (
+          <span className="absolute top-3 left-3 z-10 bg-black px-2.5 py-1 font-eb text-xs font-bold tracking-wide text-white">
+            {product.categoryLabel}
           </span>
         )}
 
-        {/* Low-stock warning (exact count stays hidden from customers) */}
-        {product.stock === 0 ? (
-          <span
-            className={`absolute bottom-3 ${lang === "ar" ? "right-3" : "left-3"} rounded-full bg-ink/75 px-3 py-1 text-xs font-semibold text-cream`}
-          >
+        {out ? (
+          <span className="absolute right-3 bottom-3 z-10 bg-black/75 px-2.5 py-1 font-eb text-xs font-bold text-white">
             {dict.outOfStock}
           </span>
         ) : product.stock < 5 ? (
-          <span
-            className={`absolute bottom-3 ${lang === "ar" ? "right-3" : "left-3"} rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white shadow-soft`}
-          >
+          <span className="absolute right-3 bottom-3 z-10 bg-[#f59e0b] px-2.5 py-1 font-eb text-xs font-bold text-black">
             {dict.lowStock}
           </span>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1 p-5">
-        <h3 className="font-serif text-xl leading-snug text-ink">
-          {product.name}
-        </h3>
-        <div className="mt-1 flex items-baseline gap-2">
+      <div className="pt-4 text-center">
+        <Link href={`/${lang}/products/${product.slug}`}>
+          <h3 className="font-eb text-xl leading-snug font-bold text-black">
+            {product.name}
+          </h3>
+        </Link>
+        {product.intro && (
+          <p className="mt-0.5 truncate font-eb text-base text-black/60">
+            {product.intro}
+          </p>
+        )}
+        {product.ratingCount != null && product.ratingCount > 0 && (
+          <p className="mt-1.5 flex items-center justify-center gap-1.5">
+            <Stars value={product.ratingAvg ?? 0} />
+            <span className="font-eb text-sm text-black/60">
+              {product.ratingCount}
+            </span>
+          </p>
+        )}
+        <div className="mt-2 flex items-baseline justify-center gap-2 font-eb">
           {onSale && (
-            <span className="text-sm text-ink/40 line-through">
+            <span className="text-base text-black/45 line-through">
               {product.price} {dict.currency}
             </span>
           )}
-          <p className="text-base font-semibold text-burgundy">
-            {onSale ? product.salePrice : product.price} {dict.currency}
+          <p className="text-lg font-bold text-black">
+            <span className="font-normal text-black/55">From </span>
+            {displayPrice} {dict.currency}
           </p>
         </div>
       </div>
-
-      {/* Hover quick-order button */}
-      <div
-        className={`absolute right-4 top-4 translate-y-0 rounded-full shadow-soft transition-all duration-300 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 ${
-          lang === "ar" ? "left-4" : "right-4"
-        }`}
-      >
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-burgundy text-cream shadow-card">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-            <path d="M3 6h18" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-        </span>
-      </div>
-    </Link>
+    </article>
   );
 }

@@ -2,10 +2,16 @@
 
 import { useActionState, useState } from "react";
 import { submitOrder, type OrderFormState } from "@/lib/actions/order";
+import { GOVERNORATES } from "@/lib/governorates";
+import type { Locale } from "@/app/[lang]/dictionaries";
 
 export type OrderDict = {
   name: string;
   phone: string;
+  phoneHint: string;
+  secondPhone: string;
+  governorate: string;
+  city: string;
   address: string;
   paymentMethod: string;
   paymentCod: string;
@@ -32,12 +38,14 @@ export function OrderForm({
   payment,
   unitPrice,
   currency,
+  lang = "ar",
 }: {
   productId: string;
   dict: OrderDict;
   payment: { vodafone: string | null; instapay: string | null };
   unitPrice?: number;
   currency?: string;
+  lang?: Locale;
 }) {
   const [state, formAction, pending] = useActionState(
     submitOrder,
@@ -83,7 +91,53 @@ export function OrderForm({
         label={dict.phone}
         name="phone"
         type="tel"
+        pattern="01[012][0-9]{8}"
+        inputMode="numeric"
+        hint={dict.phoneHint}
         error={state?.errors?.phone}
+      />
+      <Field
+        label={dict.secondPhone}
+        name="secondPhone"
+        type="tel"
+        pattern="01[012][0-9]{8}"
+        inputMode="numeric"
+        required={false}
+        error={state?.errors?.secondPhone}
+      />
+
+      <div>
+        <label
+          htmlFor="governorate"
+          className="mb-1 block text-sm font-medium text-ink"
+        >
+          {dict.governorate}
+        </label>
+        <select
+          id="governorate"
+          name="governorate"
+          required
+          defaultValue=""
+          className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
+        >
+          <option value="" disabled>
+            {dict.governorate}
+          </option>
+          {GOVERNORATES.map((g) => (
+            <option key={g.en} value={lang === "en" ? g.en : g.ar}>
+              {lang === "en" ? g.en : g.ar}
+            </option>
+          ))}
+        </select>
+        {state?.errors?.governorate && (
+          <p className="mt-1 text-sm text-burgundy">{dict.requiredFields}</p>
+        )}
+      </div>
+
+      <Field
+        label={dict.city}
+        name="city"
+        error={state?.errors?.city}
       />
       <Field
         label={dict.address}
@@ -219,11 +273,19 @@ export function Field({
   name,
   type = "text",
   error,
+  required = true,
+  pattern,
+  inputMode,
+  hint,
 }: {
   label: string;
   name: string;
   type?: string;
   error?: string[];
+  required?: boolean;
+  pattern?: string;
+  inputMode?: "numeric" | "tel" | "text";
+  hint?: string;
 }) {
   return (
     <div>
@@ -234,9 +296,12 @@ export function Field({
         id={name}
         name={name}
         type={type}
-        required
+        required={required}
+        pattern={pattern}
+        inputMode={inputMode}
         className="w-full rounded-md border border-ink/20 bg-white px-3 py-2 text-ink focus:border-burgundy focus:outline-none"
       />
+      {hint && <p className="mt-1 text-xs text-ink/50">{hint}</p>}
       {error && <p className="mt-1 text-sm text-burgundy">{error[0]}</p>}
     </div>
   );

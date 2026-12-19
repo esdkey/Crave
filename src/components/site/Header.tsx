@@ -1,4 +1,3 @@
-import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MobileNav } from "./MobileNav";
 import { HeaderActions } from "./HeaderActions";
@@ -11,6 +10,9 @@ type NavDict = {
   about: string;
   story: string;
   contact: string;
+  shopAll: string;
+  bestSellers: string;
+  refundPolicy: string;
 };
 
 type Categories = {
@@ -25,6 +27,7 @@ type Categories = {
 type Announcement = {
   text: string;
   href: string;
+  messages?: string[];
 };
 
 export function Header({
@@ -38,79 +41,90 @@ export function Header({
   lang: Locale;
   announcement?: Announcement;
 }) {
-  const shopLinks = [
+  const links = [
+    { href: `/${lang}/products`, label: nav.shopAll },
+    { href: `/${lang}/products`, label: nav.bestSellers },
     { href: `/${lang}/products?cat=HIM`, label: categories.him },
     { href: `/${lang}/products?cat=HER`, label: categories.her },
     { href: `/${lang}/products?cat=UNISEX`, label: categories.unisex },
+    { href: `/${lang}/contact`, label: nav.refundPolicy },
   ];
 
+  const marqueeItems =
+    announcement?.messages && announcement.messages.length > 0
+      ? announcement.messages
+      : announcement
+        ? [announcement.text]
+        : [];
+
   return (
-    <header className="sticky top-0 z-40">
-      {/* Announcement bar — static, dark, clickable */}
-      {announcement && (
-        <Link
-          href={`/${lang}${announcement.href}`}
-          className="block bg-burgundy-dark text-center text-xs font-medium uppercase tracking-wide text-cream transition-colors hover:bg-burgundy"
+    <header className="sticky top-0 z-40 bg-white">
+      {/* Announcement marquee — black bar, scrolling messages */}
+      {marqueeItems.length > 0 && (
+        <div
+          className="overflow-hidden bg-black py-2 text-white"
+          aria-label={announcement?.text}
         >
-          <span className="mx-auto inline-block max-w-full truncate px-4 py-2">
-            <span className="mr-1 inline-block text-gold" aria-hidden>✦</span>
-            {announcement.text}
-          </span>
-        </Link>
+          <div className="marquee-track flex w-max items-center gap-10 pe-10">
+            {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map(
+              (msg, i) => (
+                <span
+                  key={i}
+                  className="flex items-center gap-10 font-eb text-sm font-bold tracking-wider whitespace-nowrap uppercase"
+                >
+                  {msg}
+                  <span aria-hidden className="text-white/70">
+                    ✦
+                  </span>
+                </span>
+              ),
+            )}
+          </div>
+        </div>
       )}
 
-      {/* Main bar — 3 zones: nav | logo | icons */}
-      <div className="border-b border-burgundy/10 bg-cream/90 backdrop-blur-md">
-        <div className="mx-auto grid max-w-7xl grid-cols-3 items-center gap-3 px-4 py-3 md:px-6">
-          {/* Left zone — nav links */}
-          <nav className="flex items-center justify-start gap-6 text-sm font-medium text-ink">
-            <Link href={`/${lang}`} className="nav-link transition-colors hover:text-burgundy hidden sm:inline">
-              {nav.home}
-            </Link>
-
-            {/* Shop dropdown */}
-            <div className="group relative hidden sm:block">
-              <Link href={`/${lang}/products`} className="nav-link transition-colors hover:text-burgundy">
-                {nav.products}
-              </Link>
-              <div className="invisible absolute left-0 top-full pt-3 opacity-0 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                <div className="min-w-44 rounded-2xl border border-burgundy/10 bg-cream p-2 shadow-card">
-                  {shopLinks.map((l) => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      className="block rounded-xl px-3 py-2 text-sm text-ink transition-colors hover:bg-burgundy/10 hover:text-burgundy"
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <Link href={`/${lang}/about`} className="nav-link transition-colors hover:text-burgundy hidden lg:inline">
-              {nav.about}
-            </Link>
-            <Link href={`/${lang}/contact`} className="nav-link transition-colors hover:text-burgundy hidden xl:inline">
-              {nav.contact}
-            </Link>
-          </nav>
-
-          {/* Center zone — logo */}
-          <div className="flex justify-center">
-            <Logo lang={lang} />
+      {/* Main bar — logo centered, icons at the side */}
+      <div className="border-b border-neutral-200 bg-white">
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between px-4 py-4 md:px-6">
+          <div className="w-24 shrink-0">
+            <MobileNav lang={lang} dict={nav} categories={categories} />
           </div>
 
-          {/* Right zone — icons */}
-          <div className="flex items-center justify-end gap-2">
+          <Link
+            href={`/${lang}`}
+            aria-label="Crave"
+            className="absolute left-1/2 -translate-x-1/2 text-center"
+          >
+            <span className="block font-eb text-4xl leading-none font-bold tracking-[0.08em] text-black md:text-5xl">
+              CRAVE
+            </span>
+            <span className="mt-0.5 block text-[10px] font-bold tracking-[0.45em] text-black/70 uppercase">
+              Maison de Parfum
+            </span>
+          </Link>
+
+          <div className="flex w-24 shrink-0 items-center justify-end gap-2">
             <HeaderActions />
             <LanguageSwitcher lang={lang} />
           </div>
         </div>
-      </div>
 
-      {/* Mobile nav */}
-      <MobileNav lang={lang} dict={nav} />
+        {/* Desktop nav row */}
+        <nav
+          aria-label="Primary"
+          className="mx-auto hidden max-w-7xl items-center justify-center gap-10 px-6 pb-4 md:flex"
+        >
+          {links.map((l) => (
+            <Link
+              key={l.label}
+              href={l.href}
+              className="font-eb text-lg font-bold whitespace-nowrap text-black transition-colors hover:text-black/60"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </header>
   );
 }

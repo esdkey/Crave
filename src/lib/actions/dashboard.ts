@@ -36,8 +36,19 @@ const productSchema = z.object({
   slug: z.string().min(1).regex(/^[a-z0-9-]+$/),
   descriptionAr: z.string().min(1),
   descriptionEn: z.string().min(1),
+  introAr: z.string().optional().default(""),
+  introEn: z.string().optional().default(""),
   storyAr: z.string().optional().default(""),
   storyEn: z.string().optional().default(""),
+  topNotesAr: z.string().optional().default(""),
+  topNotesEn: z.string().optional().default(""),
+  heartNotesAr: z.string().optional().default(""),
+  heartNotesEn: z.string().optional().default(""),
+  baseNotesAr: z.string().optional().default(""),
+  baseNotesEn: z.string().optional().default(""),
+  season: z.string().optional().default(""),
+  usageAr: z.string().optional().default(""),
+  usageEn: z.string().optional().default(""),
   price: z.coerce.number().positive(),
   salePrice: z.coerce.number().nonnegative().optional().transform((v) =>
     v != null && v > 0 ? v : undefined,
@@ -49,6 +60,10 @@ const productSchema = z.object({
     .optional()
     .transform((v) => v === "on"),
   featured: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
+  bestSeller: z
     .string()
     .optional()
     .transform((v) => v === "on"),
@@ -123,6 +138,45 @@ async function cleanupNewImages(urls: string[]) {
   }
 }
 
+/**
+ * Parse the ordered image tokens submitted by ProductForm:
+ * "e:<existingImageId>" / "n:<index among newly uploaded files>".
+ * Returns null when the field is missing/invalid (caller falls back to
+ * the previous append-at-end behavior).
+ */
+function parseImageOrderTokens(formData: FormData): string[] | null {
+  try {
+    const raw = formData.get("imageOrder");
+    if (typeof raw !== "string" || !raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.some((t) => typeof t !== "string")) {
+      return null;
+    }
+    return parsed as string[];
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve tokens to the final URL order for a brand-new product. */
+function orderNewUrls(tokens: string[] | null, urls: string[]): string[] {
+  if (!tokens) return urls;
+  const used = new Set<number>();
+  const ordered: string[] = [];
+  for (const token of tokens) {
+    if (!token.startsWith("n:")) continue;
+    const idx = Number(token.slice(2));
+    if (Number.isInteger(idx) && urls[idx] && !used.has(idx)) {
+      used.add(idx);
+      ordered.push(urls[idx]);
+    }
+  }
+  urls.forEach((url, idx) => {
+    if (!used.has(idx)) ordered.push(url);
+  });
+  return ordered;
+}
+
 export async function createProduct(
   _state: ProductFormState,
   formData: FormData,
@@ -146,20 +200,36 @@ export async function createProduct(
         slug: data.slug,
         descriptionAr: data.descriptionAr,
         descriptionEn: data.descriptionEn,
+        introAr: data.introAr || undefined,
+        introEn: data.introEn || undefined,
         storyAr: data.storyAr || undefined,
         storyEn: data.storyEn || undefined,
+        topNotesAr: data.topNotesAr || undefined,
+        topNotesEn: data.topNotesEn || undefined,
+        heartNotesAr: data.heartNotesAr || undefined,
+        heartNotesEn: data.heartNotesEn || undefined,
+        baseNotesAr: data.baseNotesAr || undefined,
+        baseNotesEn: data.baseNotesEn || undefined,
+        season: data.season || undefined,
+        usageAr: data.usageAr || undefined,
+        usageEn: data.usageEn || undefined,
         price: data.price,
         salePrice: data.salePrice,
         stock: data.stock,
         isAvailable: data.isAvailable,
         featured: data.featured,
+        bestSeller: data.bestSeller,
         category: data.category,
       },
     });
 
     if (imageUrls.length > 0) {
+      const orderedUrls = orderNewUrls(
+        parseImageOrderTokens(formData),
+        imageUrls,
+      );
       await prisma.productImage.createMany({
-        data: imageUrls.map((url, i) => ({
+        data: orderedUrls.map((url, i) => ({
           productId: product.id,
           url,
           position: i,
@@ -190,6 +260,10 @@ export async function updateProduct(
   }
   const data = parsed.data;
 
+  const existingBefore = await prisma.productImage.findMany({
+    where: { productId: id },
+    orderBy: { position: "asc" },
+  });
   await removeExistingImages(formData);
   const { urls: imageUrls, error: uploadError } = await uploadNewImages(formData);
   if (uploadError) return { error: uploadError };
@@ -203,18 +277,93 @@ export async function updateProduct(
         slug: data.slug,
         descriptionAr: data.descriptionAr,
         descriptionEn: data.descriptionEn,
+        introAr: data.introAr || undefined,
+        introEn: data.introEn || undefined,
         storyAr: data.storyAr || undefined,
         storyEn: data.storyEn || undefined,
+        topNotesAr: data.topNotesAr || undefined,
+        topNotesEn: data.topNotesEn || undefined,
+        heartNotesAr: data.heartNotesAr || undefined,
+        heartNotesEn: data.heartNotesEn || undefined,
+        baseNotesAr: data.baseNotesAr || undefined,
+        baseNotesEn: data.baseNotesEn || undefined,
+        season: data.season || undefined,
+        usageAr: data.usageAr || undefined,
+        usageEn: data.usageEn || undefined,
         price: data.price,
         salePrice: data.salePrice,
         stock: data.stock,
         isAvailable: data.isAvailable,
         featured: data.featured,
+        bestSeller: data.bestSeller,
         category: data.category,
       },
     });
 
-    if (imageUrls.length > 0) {
+    const imageOrderTokens = parseImageOrderTokens(formData);
+    if (imageOrderTokens) {
+      // Apply the admin-chosen order across existing + new images:
+      // position 0 is the storefront cover, 1 is the hover image.
+      const removedIds = new Set(
+        formData.getAll("existingRemove") as string[],
+      );
+      const validExisting = new Set(
+        existingBefore
+          .filter((img) => !removedIds.has(img.id))
+          .map((img) => img.id),
+      );
+      type Entry = { existingId: string } | { newIndex: number };
+      const sequence: Entry[] = [];
+      const seenExisting = new Set<string>();
+      const seenNew = new Set<number>();
+      for (const token of imageOrderTokens) {
+        if (token.startsWith("e:")) {
+          const eid = token.slice(2);
+          if (validExisting.has(eid) && !seenExisting.has(eid)) {
+            seenExisting.add(eid);
+            sequence.push({ existingId: eid });
+          }
+        } else if (token.startsWith("n:")) {
+          const idx = Number(token.slice(2));
+          if (Number.isInteger(idx) && imageUrls[idx] && !seenNew.has(idx)) {
+            seenNew.add(idx);
+            sequence.push({ newIndex: idx });
+          }
+        }
+      }
+      for (const img of existingBefore) {
+        if (validExisting.has(img.id) && !seenExisting.has(img.id)) {
+          sequence.push({ existingId: img.id });
+        }
+      }
+      imageUrls.forEach((_, idx) => {
+        if (!seenNew.has(idx)) sequence.push({ newIndex: idx });
+      });
+      const creates = sequence.flatMap((entry, pos) =>
+        "newIndex" in entry
+          ? [
+              {
+                productId: id,
+                url: imageUrls[entry.newIndex],
+                position: pos,
+              },
+            ]
+          : [],
+      );
+      await prisma.$transaction(async (tx) => {
+        for (const [pos, entry] of sequence.entries()) {
+          if ("existingId" in entry) {
+            await tx.productImage.update({
+              where: { id: entry.existingId },
+              data: { position: pos },
+            });
+          }
+        }
+        if (creates.length > 0) {
+          await tx.productImage.createMany({ data: creates });
+        }
+      });
+    } else if (imageUrls.length > 0) {
       const maxPos = await prisma.productImage.aggregate({
         where: { productId: id },
         _max: { position: true },
@@ -237,6 +386,18 @@ export async function updateProduct(
 
   revalidatePath("/", "layout");
   return {};
+}
+
+/** Delete a customer review (dashboard, ADMIN only). */
+export async function deleteReview(formData: FormData) {
+  await requireRole(["ADMIN"]);
+  const id = formData.get("id") as string;
+  if (!id) return;
+  const review = await prisma.review.findUnique({ where: { id } });
+  if (!review) return;
+  await prisma.review.delete({ where: { id } });
+  if (review.imageUrl) await deleteUploadedImage(review.imageUrl);
+  revalidatePath("/", "layout");
 }
 
 export async function deleteProduct(formData: FormData) {

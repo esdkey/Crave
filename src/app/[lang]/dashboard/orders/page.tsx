@@ -86,8 +86,18 @@ export const dynamic = "force-dynamic";export default async function DashboardOr
                 </div>
                 <div>
                   <span className="text-ink/50">{d.orderAddress}: </span>
-                  <span className="text-ink">{o.address}</span>
+                  <span className="text-ink">
+                    {[o.governorate, o.city, o.address]
+                      .filter(Boolean)
+                      .join(" - ")}
+                  </span>
                 </div>
+                {o.secondPhone && (
+                  <div>
+                    <span className="text-ink/50">{d.orderSecondPhone}: </span>
+                    <span className="text-ink">{o.secondPhone}</span>
+                  </div>
+                )}
                 <div>
                   <span className="text-ink/50">{d.orderPayment}: </span>
                   <span className="text-ink">

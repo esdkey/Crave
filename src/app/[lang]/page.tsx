@@ -1,17 +1,34 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Container } from "@/components/ui/Container";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ProductCard } from "@/components/site/ProductCard";
-import { HeroImage } from "@/components/site/HeroImage";
+import { ProductRail } from "@/components/site/ProductRail";
 import { getDictionary, hasLocale, type Locale } from "./dictionaries";
 import { notFound } from "next/navigation";
 import {
-  getFeaturedProducts,
+  getBestSellerProducts,
   getProducts,
   getProductsByCategory,
   localizedProduct,
 } from "@/lib/products";
+import { prisma } from "@/lib/prisma";
+
+function StarsRow({ value }: { value: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-hidden>
+      {[1, 2, 3, 4, 5].map((s) => (
+        <svg
+          key={s}
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          className={s <= Math.round(value) ? "fill-black" : "fill-black/25"}
+        >
+          <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z" />
+        </svg>
+      ))}
+    </span>
+  );
+}
 
 export default async function HomePage({
   params,
@@ -19,15 +36,15 @@ export default async function HomePage({
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const dict = await getDictionary();
+  const isAr = lang === "ar";
 
-  const featured = (await getFeaturedProducts()).map((p) =>
+  const featured = (await getBestSellerProducts()).map((p) =>
     localizedProduct(p, lang as Locale),
   );
-
   const allProducts = (await getProducts()).map((p) =>
     localizedProduct(p, lang as Locale),
   );
-  const newest = allProducts.slice(0, 4);
+  const newest = [...allProducts].reverse().slice(0, 8);
 
   const categoryCards = [
     {
@@ -50,18 +67,6 @@ export default async function HomePage({
     },
   ];
 
-  const features = [
-    { title: dict.home.feature1Title, text: dict.home.feature1Text },
-    { title: dict.home.feature2Title, text: dict.home.feature2Text },
-    { title: dict.home.feature3Title, text: dict.home.feature3Text },
-  ];
-
-  const testimonials = [
-    { quote: dict.home.t1Quote, name: dict.home.t1Name },
-    { quote: dict.home.t2Quote, name: dict.home.t2Name },
-    { quote: dict.home.t3Quote, name: dict.home.t3Name },
-  ];
-
   const cardDict = {
     inStock: dict.common.inStock,
     lowStock: dict.common.lowStock,
@@ -69,260 +74,300 @@ export default async function HomePage({
     currency: dict.common.currency,
   };
 
+  const categoryLabel = (cat: "HIM" | "HER" | "UNISEX") =>
+    cat === "HIM"
+      ? dict.categories.him
+      : cat === "HER"
+        ? dict.categories.her
+        : dict.categories.unisex;
+
+  // Per-product rating aggregates for the card star rows.
+  const ratingGroups = await prisma.review.groupBy({
+    by: ["productId"],
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  const ratingByProduct = new Map(
+    ratingGroups.map((r) => [
+      r.productId,
+      { avg: r._avg.rating ?? 0, count: r._count._all },
+    ]),
+  );
+
+  const withCardExtras = <
+    T extends {
+      id: string;
+      category: "HIM" | "HER" | "UNISEX";
+      introAr?: string | null;
+      introEn?: string | null;
+    },
+  >(
+    p: T,
+  ) => {
+    const rating = ratingByProduct.get(p.id);
+    return {
+      ...p,
+      categoryLabel: categoryLabel(p.category),
+      intro: isAr ? (p.introAr ?? null) : (p.introEn ?? null),
+      ratingAvg: rating?.avg,
+      ratingCount: rating?.count,
+    };
+  };
+
+  // Latest customer reviews across products (rating header + cards).
+  const latestReviews = await prisma.review.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 6,
+    include: { product: { select: { nameAr: true, nameEn: true } } },
+  });
+  const avgAll =
+    latestReviews.length > 0
+      ? latestReviews.reduce((s, r) => s + r.rating, 0) / latestReviews.length
+      : 0;
+
+  const faqs = [
+    {
+      q: isAr ? "ما هي سياسة الاسترجاع والاستبدال؟" : "What is the return & exchange policy?",
+      a: isAr
+        ? "يمكنك استرجاع أو استبدال العطر خلال 14 يومًا من الاستلام بحالته الأصلية. تواصل معنا عبر صفحة التواصل وسنرتب كل شيء معك."
+        : "You can return or exchange your fragrance within 14 days of delivery in its original condition. Contact us and we'll take care of everything.",
+    },
+    {
+      q: isAr ? "متى يصلني الطلب؟" : "When will I get my order?",
+      a: isAr
+        ? "داخل القاهرة والجيزة خلال 2-4 أيام عمل، وباقي المحافظات من 3 إلى 5 أيام. بنأكد معك مصاريف الشحن قبل الشحن دائماً."
+        : "2-4 business days in Cairo & Giza, 3-5 days for other governorates. We always confirm shipping fees with you before dispatch.",
+    },
+    {
+      q: isAr ? "أين تُصنّع عطوركم؟" : "Where are your products manufactured?",
+      a: isAr
+        ? "عطور Crave تُركّب وتُعبّأ في مصر بمكونات مستوردة عالية الجودة، وكل زجاجة تمر بفحص جودة قبل الشحن."
+        : "Crave fragrances are blended and bottled in Egypt with high-quality imported ingredients, and every bottle passes quality checks before shipping.",
+    },
+    {
+      q: isAr ? "هل الشحن مجاني؟" : "Do you offer free shipping?",
+      a: isAr
+        ? "الشحن مجاني للطلبات فوق 2000 ج.م داخل القاهرة والإسكندرية."
+        : "Free shipping on orders above 2,000 EGP in Cairo & Alexandria.",
+    },
+    {
+      q: isAr ? "ما طرق الدفع المتاحة؟" : "What payment methods do you accept?",
+      a: isAr
+        ? "الدفع عند الاستلام، فودافون كاش، أو إنستاباي. اختر طريقتك المفضلة في فورم الطلب."
+        : "Cash on delivery, Vodafone Cash or InstaPay. Choose your preferred method in the order form.",
+    },
+  ];
+
   return (
-    <div>
-      {/* Hero — mobile: image on top with text below; md+: full-bleed image with overlaid headline */}
-      <section className="flex flex-col overflow-hidden bg-cream md:relative md:min-h-[78vh] md:flex-row md:items-center md:bg-transparent">
-        <HeroImage lang={lang as Locale} />
-        <div className="absolute inset-0 hidden bg-gradient-to-r from-ink/85 via-ink/55 to-ink/20 md:block" aria-hidden />
-        <Container className="relative py-10 md:py-0">
-          <div className="max-w-xl text-ink md:text-cream">
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-gold">
-              {dict.home.heroKicker}
-            </p>
-            <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.05] text-ink md:text-7xl md:text-white">
-              {dict.home.heroOverlay1}
-              <br />
-              {dict.home.heroOverlay2}{" "}
-              <span className="text-gold">{dict.home.heroOverlay3}</span>
-            </h1>
-            <p className="mt-5 max-w-md text-base text-ink/70 md:text-lg md:text-white/85">
-              {dict.home.heroSubtitle}
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <ButtonLink href={`/${lang}/products`} className="px-8 py-3.5 text-base">
-                {dict.home.ctaProducts} ↗
-              </ButtonLink>
-              <ButtonLink
-                href={`/${lang}/about`}
-                variant="outline"
-                className="border-burgundy/40 text-burgundy hover:bg-burgundy hover:text-cream md:border-cream/60 md:text-cream md:hover:bg-cream md:hover:text-burgundy"
-              >
-                {dict.home.ctaAbout}
-              </ButtonLink>
-            </div>
-          </div>
-        </Container>
+    <div className="bg-white text-black">
+      {/* Hero — desktop: plain white for now; mobile: background video */}
+      <section className="relative overflow-hidden bg-white">
+        <div className="relative hidden h-[62vh] min-h-[420px] w-full bg-white md:block md:h-[78vh]">
+          <Link
+            href={`/${lang}/products`}
+            className="absolute bottom-10 left-1/2 flex h-[52px] -translate-x-1/2 items-center justify-center rounded-full bg-black px-10 font-eb text-sm font-bold tracking-wider text-white uppercase transition-colors hover:bg-neutral-800"
+          >
+            {dict.home.shopNow}
+          </Link>
+        </div>
+        {/* Mobile hero video (autoplay, muted, loop) — only below md */}
+        <div className="relative h-[62vh] min-h-[420px] w-full md:hidden">
+          <video
+            className="absolute inset-0 h-full w-full object-cover"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            poster="/backgroundMob.jpg"
+            aria-hidden="true"
+          >
+            <source src="/backgroundForMobile.mp4" type="video/mp4" />
+          </video>
+          <Link
+            href={`/${lang}/products`}
+            className="absolute bottom-8 left-1/2 z-10 flex h-[52px] -translate-x-1/2 items-center justify-center rounded-full bg-black px-10 font-eb text-sm font-bold tracking-wider text-white uppercase transition-colors hover:bg-neutral-800"
+          >
+            {dict.home.shopNow}
+          </Link>
+        </div>
       </section>
 
-      {/* Perfume names strip — real product names, linked to their pages */}
-      <section className="border-b border-burgundy/10 bg-cream py-10">
-        <Container>
-          <p className="text-center text-xs font-medium uppercase tracking-[0.35em] text-ink/40">
-            {dict.home.brandsTitle}
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
-            {allProducts.map((p) => (
-              <Link
-                key={p.slug}
-                href={`/${lang}/products/${p.slug}`}
-                className="font-serif text-2xl tracking-[0.2em] text-ink/25 transition-colors hover:text-ink/50 sm:text-3xl"
-              >
-                {p.name}
-              </Link>
-            ))}
-          </div>
-        </Container>
-      </section>
-
-      {/* Category cards — For Him / For Her / Unisex */}
-      <section className="py-16 md:py-24">
-        <Container>
-          <div className="mb-10 text-center">
-            <p className="text-xs font-medium uppercase tracking-[0.35em] text-burgundy/60">
-              {dict.home.eyebrow}
-            </p>
-            <h2 className="mt-2 font-serif text-3xl text-ink md:text-5xl">
-              {dict.home.shopByTitle}
-            </h2>
-          </div>
-          <div className="grid gap-6 md:grid-cols-3">
-            {categoryCards.map((card) => (
-              <Link
-                key={card.key}
-                href={`/${lang}/products?cat=${card.key}`}
-                className="group relative block aspect-[4/5] overflow-hidden rounded-2xl shadow-card"
-              >
-                {card.image ? (
-                  <Image
-                    src={card.image}
-                    alt={card.title}
-                    fill
-                    className="object-cover transition-transform duration-700 group-hover:scale-105"
-                    sizes="(min-width: 1024px) 33vw, 100vw"
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-cream-dark">
-                    <span className="font-serif text-3xl tracking-[0.3em] text-burgundy/30">
-                      CRAVE
-                    </span>
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" aria-hidden />
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-6">
-                  <div>
-                    <h3 className="font-serif text-3xl font-semibold text-white md:text-4xl">
-                      {card.title}
-                    </h3>
-                    <p className="mt-1 text-sm text-white/70">{card.subtitle}</p>
-                  </div>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream text-burgundy shadow-soft">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d="M5 12h14" />
-                      <path d="m12 5 7 7-7 7" />
-                    </svg>
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Container>
-      </section>
-
-      {/* Best Sellers / Featured */}
-      <section className="border-t border-burgundy/10 bg-cream-dark py-16 md:py-24">
-        <Container>
-          <div className="mb-10 text-center">
-            <p className="text-xs font-medium uppercase tracking-[0.35em] text-burgundy/60">
-              {dict.home.bestSellersEyebrow}
-            </p>
-            <h2 className="mt-2 font-serif text-3xl text-ink md:text-5xl">
-              {dict.home.featuredTitle}
-            </h2>
-            <p className="mt-3 text-sm text-ink/60">
-              {dict.home.featuredSubtitle}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Best Sellers rail */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 md:px-6">
+        <h2 className="font-eb text-4xl font-bold text-black md:text-[40px]">
+          {dict.nav.bestSellers}
+        </h2>
+        <div className="mt-8">
+          <ProductRail>
             {featured.map((p) => (
-              <ProductCard key={p.id} product={p} lang={lang as Locale} dict={cardDict} />
+              <ProductCard
+                key={p.id}
+                product={withCardExtras(p)}
+                lang={lang as Locale}
+                dict={cardDict}
+                variant="rail"
+              />
             ))}
-          </div>
-          <div className="mt-10 text-center">
-            <ButtonLink href={`/${lang}/products`}>{dict.common.viewAllProducts}</ButtonLink>
-          </div>
-        </Container>
+          </ProductRail>
+        </div>
       </section>
 
-      {/* Wide promo banner */}
-      <section className="py-16 md:py-24">
-        <Container>
-          <div className="relative overflow-hidden rounded-3xl bg-burgundy-dark shadow-card">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_10%,rgba(185,138,80,0.35),transparent_55%)]" aria-hidden />
-            <div className="relative grid gap-8 p-8 md:grid-cols-2 md:p-14">
-              <div className="text-cream">
-                <p className="max-w-sm text-sm text-cream/70 md:text-base">
-                  {dict.home.bannerKicker}
-                </p>
-                <div className="mt-6">
-                  <ButtonLink
-                    href={`/${lang}/products`}
-                    className="bg-gold px-8 py-3.5 text-base text-burgundy-dark hover:bg-gold/90"
-                  >
-                    {dict.home.bannerCta} ↗
-                  </ButtonLink>
-                </div>
-              </div>
-              <div className="text-right md:text-left md:text-right">
-                <h2 className="font-serif text-4xl font-bold leading-tight text-cream md:text-6xl">
-                  {dict.home.bannerTitle1}
-                  <br />
-                  {dict.home.bannerTitle2}
-                  <br />
-                  <span className="text-gold">{dict.home.bannerTitle3}</span>
-                </h2>
-              </div>
-            </div>
-          </div>
-        </Container>
-      </section>
-
-      {/* New Arrivals */}
-      <section className="pb-16 md:pb-24">
-        <Container>
-          <div className="mb-10 text-center">
-            <h2 className="font-serif text-3xl text-ink md:text-5xl">
-              {dict.home.newArrivalsTitle}
-            </h2>
-            <p className="mt-3 text-sm text-ink/60">
-              {dict.home.newArrivalsSubtitle}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {/* New Arrivals rail */}
+      <section className="mx-auto max-w-7xl px-4 pt-16 md:px-6">
+        <h2 className="font-eb text-4xl font-bold text-black md:text-[40px]">
+          {dict.home.newArrivalsTitle}
+        </h2>
+        <div className="mt-8">
+          <ProductRail>
             {newest.map((p) => (
-              <ProductCard key={p.id} product={p} lang={lang as Locale} dict={cardDict} />
+              <ProductCard
+                key={p.id}
+                product={withCardExtras(p)}
+                lang={lang as Locale}
+                dict={cardDict}
+                variant="rail"
+              />
             ))}
-          </div>
-        </Container>
+          </ProductRail>
+        </div>
       </section>
 
-      {/* Features */}
-      <section className="border-t border-burgundy/10 bg-cream py-16">
-        <Container>
-          <div className="grid gap-8 sm:grid-cols-3">
-            {features.map((f) => (
-              <div key={f.title} className="text-center">
-                <h3 className="font-serif text-xl text-ink">{f.title}</h3>
-                <p className="mt-2 text-sm text-ink/60">{f.text}</p>
-              </div>
-            ))}
-          </div>
-        </Container>
+      {/* Shop by collection */}
+      <section className="mx-auto max-w-7xl px-4 pt-16 md:px-6">
+        <h2 className="font-eb text-4xl font-bold text-black md:text-[40px]">
+          {dict.home.shopByTitle}
+        </h2>
+        <div className="mt-8 grid gap-5 sm:grid-cols-3">
+          {categoryCards.map((card) => (
+            <Link
+              key={card.key}
+              href={`/${lang}/products?cat=${card.key}`}
+              className="group relative block aspect-[4/5] overflow-hidden bg-neutral-100"
+            >
+              {card.image ? (
+                <Image
+                  src={card.image}
+                  alt={card.title}
+                  fill
+                  className="object-contain p-6 transition-transform duration-500 group-hover:scale-105"
+                  sizes="(min-width: 1024px) 33vw, 100vw"
+                />
+              ) : (
+                <span className="flex h-full items-center justify-center font-eb text-3xl font-bold tracking-[0.2em] text-black/25">
+                  CRAVE
+                </span>
+              )}
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 pt-14">
+                <span className="block font-eb text-2xl font-bold text-white">
+                  {card.title}
+                </span>
+                <span className="mt-0.5 block text-sm text-white/75">
+                  {card.subtitle}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="bg-cream-dark py-16 md:py-24">
-        <Container>
-          <div className="mb-10 text-center">
-            <h2 className="font-serif text-3xl text-ink md:text-4xl">
-              {dict.home.testimonialsTitle}
-            </h2>
-            <p className="mt-2 text-sm text-ink/60">
-              {dict.home.testimonialsSubtitle}
+      {/* Customers are saying */}
+      <section className="mx-auto max-w-7xl px-4 pt-20 md:px-6">
+        <div className="text-center">
+          <h2 className="font-eb text-4xl font-bold text-black md:text-[40px]">
+            {dict.home.testimonialsTitle}
+          </h2>
+          {latestReviews.length > 0 && (
+            <p className="mt-3 flex items-center justify-center gap-2 font-eb text-xl text-black">
+              <StarsRow value={avgAll} />
+              <span className="font-bold">{avgAll.toFixed(2)}</span>
+              <span className="text-black/60">★ ({latestReviews.length})</span>
             </p>
+          )}
+        </div>
+
+        {latestReviews.length > 0 ? (
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {latestReviews.map((r) => (
+              <figure
+                key={r.id}
+                className="border border-neutral-200 bg-white p-6"
+              >
+                <StarsRow value={r.rating} />
+                <blockquote className="mt-3 font-eb text-base leading-relaxed text-black/80">
+                  {r.comment}
+                </blockquote>
+                {r.imageUrl && (
+                  <Image
+                    src={r.imageUrl}
+                    alt={r.author}
+                    width={400}
+                    height={300}
+                    className="mt-4 h-40 w-full rounded object-cover"
+                  />
+                )}
+                <figcaption className="mt-4 flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fdf3d7] font-eb text-sm font-bold text-black">
+                    {(r.author.trim().charAt(0) || "؟").toUpperCase()}
+                  </span>
+                  <span>
+                    <span className="block font-eb text-base font-bold text-black">
+                      {r.author}
+                    </span>
+                    <span className="block text-xs text-black/50">
+                      {isAr ? r.product.nameAr : r.product.nameEn}
+                    </span>
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
           </div>
-          <div className="grid gap-6 md:grid-cols-3">
-            {testimonials.map((t) => (
+        ) : (
+          <div className="mt-10 grid gap-5 sm:grid-cols-3">
+            {[
+              { quote: dict.home.t1Quote, name: dict.home.t1Name },
+              { quote: dict.home.t2Quote, name: dict.home.t2Name },
+              { quote: dict.home.t3Quote, name: dict.home.t3Name },
+            ].map((t) => (
               <figure
                 key={t.name}
-                className="flex flex-col rounded-[1.5rem] bg-white p-7 shadow-soft"
+                className="border border-neutral-200 bg-white p-6 text-center"
               >
-                <div className="mb-4 flex gap-0.5 text-gold" aria-hidden>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                      <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z" />
-                    </svg>
-                  ))}
+                <div className="flex justify-center">
+                  <StarsRow value={5} />
                 </div>
-                <blockquote className="flex-1 text-ink/70">{t.quote}</blockquote>
-                <figcaption className="mt-5 font-serif text-lg text-burgundy">
+                <blockquote className="mt-3 font-eb text-base leading-relaxed text-black/80">
+                  {t.quote}
+                </blockquote>
+                <figcaption className="mt-4 font-eb text-base font-bold text-black">
                   {t.name}
                 </figcaption>
               </figure>
             ))}
           </div>
-        </Container>
+        )}
       </section>
 
-      {/* About teaser */}
-      <section className="relative overflow-hidden bg-burgundy py-16 text-center md:py-24">
-        <Container className="relative max-w-3xl">
-          <p className="mb-4 text-xs font-medium uppercase tracking-[0.35em] text-cream/60">
-            Crave
-          </p>
-          <h2 className="font-serif text-3xl text-cream md:text-4xl">
-            {dict.home.aboutTeaser.split(".")[0]}.
-          </h2>
-          <p className="mt-4 text-cream/70">{dict.home.aboutTeaser}</p>
-          <div className="mt-8">
-            <ButtonLink
-              href={`/${lang}/story`}
-              className="bg-cream text-burgundy hover:bg-cream-dark"
-            >
-              {dict.home.learnMore} →
-            </ButtonLink>
-          </div>
-        </Container>
+      {/* FAQ */}
+      <section className="mx-auto max-w-4xl px-4 pt-20 pb-20 md:px-6">
+        <h2 className="font-eb text-4xl font-bold text-black md:text-[40px]">
+          {isAr ? "الأسئلة الشائعة" : "Frequently asked questions"}
+        </h2>
+        <div className="mt-8 border-t border-black">
+          {faqs.map((f) => (
+            <details key={f.q} className="group border-b border-black">
+              <summary className="flex cursor-pointer list-none items-center justify-between py-4 font-eb text-lg font-bold text-black marker:hidden [&::-webkit-details-marker]:hidden">
+                <span>{f.q}</span>
+                <span aria-hidden className="text-xl leading-none transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="pb-5 font-eb text-base leading-relaxed text-black/75">
+                {f.a}
+              </p>
+            </details>
+          ))}
+        </div>
       </section>
     </div>
   );
